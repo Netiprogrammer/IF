@@ -21,8 +21,12 @@ const logoProbe = new Promise(res => {
   im.onerror = () => res();
   im.src = 'assets/logo-ifam.png';
 });
-const logoImg = () => LOGO ? `<img class="logo-ifam" src="${LOGO}" alt="Instituto Federal do Amazonas">` : `<span class="mark">${ICON.logo}</span>`;
-const brand = (href = '#inicio') => `<a class="brand" href="${href}">${logoImg()}${LOGO ? '<span class="sep"></span>' : ''}<span class="name"><b>SolicitaIF</b><small>Campus Manaus Zona Leste</small></span></a>`;
+/* Marca do SolicitaIF: um tíquete (o chamado) com ✓ e um ponto vermelho de aviso.
+   As cores ficam no CSS (.marca), para se adaptarem a fundos claros e escuros. */
+const MARCA = `<svg class="marca" viewBox="0 0 48 48" aria-hidden="true"><path class="mc" d="M12 11h24a8 8 0 0 1 8 8v3.4a3.6 3.6 0 0 0 0 7.2V33a8 8 0 0 1-8 8H12a8 8 0 0 1-8-8v-3.4a3.6 3.6 0 0 0 0-7.2V19a8 8 0 0 1 8-8z"/><path class="mk" d="m15.5 26.5 5.5 5.5 11.5-12" fill="none" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/><circle class="md" cx="39.5" cy="11.5" r="5.2" stroke-width="2.4"/></svg>`;
+const NOME = '<b>Solicita<i>IF</i></b>';
+const logoImg = () => LOGO ? `<img class="logo-ifam" src="${LOGO}" alt="Instituto Federal do Amazonas"><span class="sep"></span>` : '';
+const brand = (href = '#inicio') => `<a class="brand" href="${href}">${logoImg()}<span class="lockup">${MARCA}<span class="name">${NOME}<small>Campus Manaus Zona Leste</small></span></span></a>`;
 
 /* ---------- pequenos componentes ---------- */
 const stBadge = st => `<span class="badge ${STCLS[st] || ''}">${esc(st)}</span>`;
@@ -117,7 +121,7 @@ function publicShell(content) {
   </div></header>
   <main id="conteudo" tabindex="-1">${content}</main>
   <footer class="site-foot"><div class="in">
-    <div><div class="brand"><span class="mark">${ICON.logo}</span><span class="name"><b>SolicitaIF</b><small>Solicitações discentes</small></span></div>
+    <div><div class="brand"><span class="lockup">${MARCA}<span class="name">${NOME}<small>Solicitações discentes</small></span></span></div>
       <p style="margin:0;max-width:44ch">Protótipo acadêmico do Desafio 4 — Automação do Fluxo de Solicitações Discentes. IFAM, Campus Manaus Zona Leste.</p></div>
     <div><h2 class="fh">Sistema</h2><button class="link" type="button" data-go="entrar">Entrar</button><button class="link" type="button" data-go="cadastro">Criar conta de aluno</button><button class="link" type="button" data-go="cadastro-servidor">Criar conta de servidor</button></div>
     <div><h2 class="fh">Projeto</h2><button class="link" type="button" data-act="ir-doc" data-v="visao">Visão e personas</button><button class="link" type="button" data-act="ir-doc" data-v="requisitos">Requisitos</button><button class="link" type="button" data-act="ir-doc" data-v="uml">Diagramas UML</button><button class="link" type="button" data-act="ir-doc" data-v="pitch">Roteiro do pitch</button><a class="link" href="https://github.com/Netiprogrammer/IF">Código no GitHub</a></div>

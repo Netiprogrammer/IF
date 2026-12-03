@@ -23,7 +23,7 @@ V.inicio = () => {
     </div>
     <div class="shot" aria-hidden="true">
       <div class="frame">
-        <div class="f-side"><div class="f-brand"><span class="mark">${ICON.logo}</span>SolicitaIF</div>
+        <div class="f-side"><div class="f-brand">${MARCA}<b>Solicita<i>IF</i></b></div>
           <span class="on">${ICON.inbox}Fila</span><span>${ICON.chart}Relatórios</span><span>${ICON.tag}Tipos e SLA</span><span>${ICON.users}Usuários</span></div>
         <div class="f-main">
           <h4>Fila de chamados</h4>

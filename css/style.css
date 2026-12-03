@@ -217,10 +217,20 @@ button.kpi:hover{border-color:var(--line-2);box-shadow:var(--sh)}
 .brand .logo-ifam{height:38px;width:auto;display:block}
 .brand .sep{width:1px;height:28px;background:var(--line-2)}
 .brand .name{display:flex;flex-direction:column;line-height:1.15}
-.brand .name b{font-size:16px;font-weight:800;letter-spacing:-.02em}
+.brand .name b{font-size:17px;font-weight:800;letter-spacing:-.03em}
 .brand .name small{font-size:12px;color:var(--mut);font-weight:500}
-.mark{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#2f9e41,#1a6b2d);display:grid;place-items:center;box-shadow:inset 0 -3px 0 #cd191e;flex:none}
-.mark svg{width:19px;height:19px}
+/* marca (tíquete) e logotipo "Solicita IF" */
+.lockup{display:flex;align-items:center;gap:9px}
+.marca{width:36px;height:36px;flex:none;display:block}
+.marca .mc{fill:#238438}
+.marca .mk{stroke:#fff}
+.marca .md{fill:#cd191e;stroke:var(--surface)}
+.brand .name b i,.f-brand i{font-style:normal;color:var(--brand-600)}
+.site-foot .marca .mc,.auth-art .marca .mc{fill:#fff}
+.site-foot .marca .mk,.auth-art .marca .mk{stroke:#1a6b2d}
+.site-foot .marca .md{stroke:#0a2a14}
+.auth-art .marca .md{stroke:#0c3518}
+.site-foot .brand .name b i,.auth-art .brand .name b i{color:#7fd88f}
 :root[data-theme=dark] .logo-ifam{background:#fff;border-radius:6px;padding:3px 6px}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .logo-ifam{background:#fff;border-radius:6px;padding:3px 6px}}
 
@@ -232,7 +242,9 @@ button.kpi:hover{border-color:var(--line-2);box-shadow:var(--sh)}
 .site-nav button:hover{background:var(--surface-2);color:var(--ink)}
 .site-head .act{margin-left:auto;display:flex;gap:8px;align-items:center}
 @media (max-width:1120px){.site-nav{display:none}}
-@media (max-width:560px){.site-head .brand .name,.site-head .brand .sep{display:none}.site-head .in{padding:0 16px;gap:12px}.site-head .act .btn.ghost{display:none}}
+@media (max-width:560px){.site-head .brand .name small,.mtop .brand .name small{display:none}.mtop .marca{width:30px;height:30px}.site-head .brand .logo-ifam{height:32px}}
+@media (max-width:430px){.site-head .brand .logo-ifam,.site-head .brand .sep{display:none}}
+@media (max-width:560px){.site-head .in{padding:0 16px;gap:12px}.site-head .act .btn.ghost{display:none}}
 
 .wrap{max-width:1200px;margin:0 auto;padding:0 24px}
 @media (max-width:560px){.wrap{padding:0 16px}}
@@ -263,8 +275,7 @@ button.kpi:hover{border-color:var(--line-2);box-shadow:var(--sh)}
 .frame{background:var(--surface);border:1px solid var(--line-2);border-radius:16px;box-shadow:var(--sh-lg);overflow:hidden;display:grid;grid-template-columns:150px minmax(0,1fr)}
 .f-side{background:var(--surface-2);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:4px}
 .f-brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:12.5px;margin:0 4px 10px}
-.f-brand .mark{width:22px;height:22px;border-radius:6px;box-shadow:inset 0 -2px 0 #cd191e}
-.f-brand .mark svg{width:13px;height:13px}
+.f-brand .marca{width:24px;height:24px}
 .f-side span{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;color:var(--mut)}
 .f-side span svg{width:14px;height:14px}
 .f-side span.on{background:var(--surface);color:var(--ink);box-shadow:var(--sh-sm)}
@@ -426,7 +437,7 @@ button.kpi:hover{border-color:var(--line-2);box-shadow:var(--sh)}
 .form-err{display:flex;gap:10px;align-items:center;padding:11px 14px;border-radius:10px;background:var(--red-50);color:var(--red);font-weight:600;font-size:14px;margin-bottom:16px}
 .form-err svg{width:18px;height:18px}
 @media (max-width:900px){.auth{grid-template-columns:minmax(0,1fr)}.auth-art{display:none}.auth-top .brand{visibility:visible}}
-@media (max-width:560px){.auth-top .brand .name,.auth-top .brand .sep{display:none}}
+@media (max-width:560px){.auth-top .brand .name small,.auth-top .brand .sep,.auth-top .brand .logo-ifam{display:none}}
 
 /* ---------- área logada ---------- */
 .shell{display:grid;grid-template-columns:var(--side) minmax(0,1fr);min-height:100vh}
@@ -434,7 +445,8 @@ button.kpi:hover{border-color:var(--line-2);box-shadow:var(--sh)}
 .side .brand{padding:4px 8px 18px;margin-bottom:6px;border-bottom:1px solid var(--line);flex-direction:column;align-items:flex-start;gap:12px}
 .side .brand .logo-ifam{height:38px}
 .side .brand .sep{display:none}
-.side .brand .name b{font-size:15px}
+.side .brand .name b{font-size:16px}
+.side .brand .marca{width:32px;height:32px}
 .side .grp{font-size:11.5px;font-weight:700;color:var(--mut);padding:14px 10px 6px}
 .nav-a{display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:9px;color:var(--ink-2);font-weight:600;font-size:14.5px;text-decoration:none!important;margin-bottom:2px}
 .nav-a svg{width:19px;height:19px;color:var(--mut)}
