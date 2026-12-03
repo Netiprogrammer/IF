@@ -32,7 +32,8 @@ Protótipo navegável (MVP, Fase 3 do roadmap) do **Desafio 4**: um portal de au
 
 - Cada tipo de solicitação tem um prazo em horas.
 - A prioridade ajusta o prazo: Baixa ×1,5 · Normal ×1 · Alta ×0,75 · Urgente ×0,5.
-- Situação: **No prazo**, **Em risco** (menos de 25% do prazo ou menos de 8h restantes), **Vencido**, **Cumprido** ou **Fora do prazo**.
+- Enquanto o chamado está em **Aguardando aluno**, o relógio do SLA fica **pausado**: a secretaria não é penalizada pela demora do aluno.
+- Situação: **No prazo**, **Em risco** (menos de 25% do prazo ou menos de 8h restantes), **Vencido**, **Pausado**, **Cumprido** ou **Fora do prazo**.
 
 ### Ciclo de vida do chamado
 
@@ -51,6 +52,8 @@ Protótipo navegável (MVP, Fase 3 do roadmap) do **Desafio 4**: um portal de au
 
 ```
 index.html      # casca da SPA
+assets/         # logo do IFAM e ícone do site
+fonts/          # fontes hospedadas no próprio site (licença SIL OFL)
 css/style.css   # estilos, responsivo (mobile first) e tema claro/escuro
 js/app.js       # dados, regras de SLA, rotas por hash e telas
 ```

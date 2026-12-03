@@ -4,7 +4,7 @@
 'use strict';
 
 /* ================= utilidades ================= */
-const KEY = 'solicitaif:v1', SKEY = 'solicitaif:sessao', FKEY = 'solicitaif:filtros', DKEY = 'solicitaif:rascunho';
+const KEY = 'solicitaif:v2', SKEY = 'solicitaif:sessao', FKEY = 'solicitaif:filtros', DKEY = 'solicitaif:rascunho';
 const H = 3600e3;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -68,7 +68,7 @@ let S; // estado
 function seed() {
   const now = Date.now();
   S = {
-    v: 1, seq: 120,
+    v: 2, seq: 120,
     alunos: [
       { id: 'a1', nome: 'Ana Beatriz Lima', matricula: '2024004101', curso: 'Engenharia de Software', email: 'ana.lima@estudante.exemplo.edu.br' },
       { id: 'a2', nome: 'Carlos Eduardo Souza', matricula: '2023002217', curso: 'Técnico em Informática', email: 'carlos.souza@estudante.exemplo.edu.br' },
@@ -124,7 +124,9 @@ const aluno = id => S.alunos.find(a => a.id === id) || { nome: 'Aluno removido',
 const servidor = id => S.staff.find(s => s.id === id);
 const tipo = id => S.tipos.find(t => t.id === id) || { nome: 'Tipo removido', depto: '—', slaH: 72 };
 const chamado = id => S.chamados.find(c => c.id === id);
-const calcPrazo = c => c.criadoEm + tipo(c.tipoId).slaH * PFAT[c.prioridade] * H;
+const calcPrazo = c => c.criadoEm + tipo(c.tipoId).slaH * PFAT[c.prioridade] * H + (c.pausado || 0);
+/* Prazo efetivo: enquanto o chamado aguarda o aluno, o relógio do SLA fica parado. */
+const prazoEf = c => c.prazo + (c.pausaDesde ? Date.now() - c.pausaDesde : 0);
 
 function novoChamado(d, at = Date.now()) {
   const c = {
@@ -155,6 +157,8 @@ function act(c, quem, k, v, at = Date.now()) {
     case 'st': {
       if (c.status === v) return;
       const de = c.status; c.status = v;
+      if (de === 'Aguardando aluno' && c.pausaDesde) { const d = at - c.pausaDesde; c.pausado = (c.pausado || 0) + d; c.prazo += d; c.pausaDesde = null; }
+      if (v === 'Aguardando aluno') c.pausaDesde = at;
       if ((v === 'Resolvido' || v === 'Fechado') && !c.resolvidoEm) c.resolvidoEm = at;
       if (!FINAL.has(v)) c.resolvidoEm = null;
       log(c, quem, 'status', `Status alterado de "${de}" para "${v}".`, at); break;
@@ -180,7 +184,8 @@ function act(c, quem, k, v, at = Date.now()) {
 function sla(c) {
   if (c.status === 'Cancelado') return { k: 'na', txt: 'Cancelado' };
   if (c.resolvidoEm) return c.resolvidoEm <= c.prazo ? { k: 'ok', txt: 'SLA cumprido', fim: 1 } : { k: 'bad', txt: 'Fora do prazo', fim: 1 };
-  const left = c.prazo - Date.now(), total = c.prazo - c.criadoEm;
+  if (c.pausaDesde) return { k: 'na', txt: 'SLA pausado', pausa: 1 };
+  const left = c.prazo - Date.now(), total = c.prazo - c.criadoEm - (c.pausado || 0);
   if (left < 0) return { k: 'bad', txt: 'Vencido há ' + dur(left), venc: 1 };
   if (left < total * .25 || left < 8 * H) return { k: 'warn', txt: 'Vence em ' + dur(left), risco: 1 };
   return { k: 'ok', txt: 'Faltam ' + dur(left) };
@@ -192,7 +197,7 @@ const prioTxt = p => `<span class="prio prio-${p}">${p === 'Urgente' ? '▲ ' : 
 function save() { store.set(KEY, S); }
 function load() {
   const d = store.get(KEY);
-  if (d && d.v === 1 && Array.isArray(d.chamados)) S = d; else seed();
+  if (d && d.v === 2 && Array.isArray(d.chamados)) S = d; else seed();
 }
 
 /* ================= sessão ================= */
@@ -219,11 +224,13 @@ function modal(title, body, foot, onMount) {
     <div class="mh"><h2 id="mt">${esc(title)}</h2><button class="icon-btn" type="button" data-act="modal-close" aria-label="Fechar">${ICON.close}</button></div>
     <div class="mb">${body}</div><div class="mf">${foot}</div></div></div>`;
   const m = $('.modal', root);
+  document.body.classList.add('lock');
   onMount && onMount(m);
   (m.querySelector('[autofocus]') || m.querySelector('input,select,textarea,button')).focus();
   return m;
 }
-function closeModal() { $('#modal-root').innerHTML = ''; lastFocus && lastFocus.focus && lastFocus.focus(); }
+function closeModal() { $('#modal-root').innerHTML = ''; syncLock(); lastFocus && lastFocus.focus && lastFocus.focus(); }
+function syncLock() { document.body.classList.toggle('lock', !!$('#modal-root').children.length || (!!$('#dpanel.open') && innerWidth <= 1000)); }
 function confirmar(title, text, ok = 'Confirmar', danger = false) {
   return new Promise(res => {
     const m = modal(title, `<p>${esc(text)}</p>`, `<button class="btn ghost" type="button" data-act="modal-close">Voltar</button><button class="btn ${danger ? 'danger' : ''}" type="button" id="m-ok">${esc(ok)}</button>`);
@@ -277,7 +284,7 @@ V.inicio = () => {
   const pct = fin.length ? Math.round(fin.filter(c => c.resolvidoEm <= c.prazo).length / fin.length * 100) : 100;
   const notas = S.chamados.filter(c => c.avaliacao);
   const media = notas.length ? (notas.reduce((s, c) => s + c.avaliacao, 0) / notas.length).toFixed(1).replace('.', ',') : '—';
-  const foco = [...abertos].sort((a, b) => a.prazo - b.prazo)[0];
+  const foco = abertos.filter(c => !c.pausaDesde).sort((a, b) => a.prazo - b.prazo)[0];
   const hoje = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date());
   const gasto = foco ? Math.min(100, Math.max(4, Math.round((Date.now() - foco.criadoEm) / (foco.prazo - foco.criadoEm) * 100))) : 0;
   return `
@@ -338,7 +345,7 @@ V.inicio = () => {
     <div class="steps">
       ${[['Aluno abre o pedido', 'Escolhe o tipo, descreve e anexa. Recebe um protocolo e o prazo previsto na hora.'],
          ['Secretaria faz a triagem', 'Define prioridade e responsável. O prazo (SLA) é recalculado pela prioridade.'],
-         ['Conversa no chamado', 'Respostas ao aluno, pedidos de documento e notas internas que o aluno não vê.'],
+         ['Conversa no chamado', 'Respostas, pedidos de documento e notas internas. Enquanto aguarda o aluno, o prazo fica pausado.'],
          ['Resolução e avaliação', 'O aluno confirma, avalia de 1 a 5 e o cumprimento do SLA fica registrado.']]
         .map(([a, b], i) => `<div class="step"><div class="n">${i + 1}</div><h3>${a}</h3><p>${b}</p></div>`).join('')}
     </div>
@@ -432,7 +439,7 @@ function alunoLista(meus) {
   return l.map(c => `<a class="tcard" href="#chamado-${c.id}">
     <div><span class="proto">${esc(c.protocolo)}</span> · <span class="meta">${esc(tipo(c.tipoId).nome)}</span><h3>${esc(c.assunto)}</h3>
     <div class="meta">Aberto em ${dt(c.criadoEm)} · atualizado ${rel(c.atualizadoEm)}</div></div>
-    <div class="side">${stBadge(c.status)}${c.status !== 'Cancelado' ? `<span class="meta">${c.resolvidoEm ? 'Concluído em ' + dt(c.resolvidoEm) : 'Previsto até ' + dt(c.prazo)}</span>` : ''}</div></a>`).join('');
+    <div class="side">${stBadge(c.status)}${c.status !== 'Cancelado' ? `<span class="meta">${c.resolvidoEm ? 'Concluído em ' + dt(c.resolvidoEm) : 'Previsto até ' + dt(prazoEf(c))}</span>` : ''}</div></a>`).join('');
 }
 
 /* ---------- aluno: nova solicitação ---------- */
@@ -488,7 +495,7 @@ function V_chamado(id) {
   return `<div class="wrap">
     <div class="page-head"><div><a href="#aluno" class="small">← Meus chamados</a><p class="proto" style="margin:8px 0 0">Protocolo ${esc(c.protocolo)}</p><h1>${esc(c.assunto)}</h1></div>${stBadge(c.status)}</div>
     ${c.status === 'Cancelado' ? '' : `<div class="stepper">${ordem.map((s, i) => `<div class="${i <= pos ? 'on' : ''} ${i === pos ? 'cur' : ''}">${i === 1 && c.status === 'Aguardando aluno' ? 'Aguardando você' : s}</div>`).join('')}</div>`}
-    ${c.status === 'Aguardando aluno' ? `<div class="alert">${ICON.alert}<div><b>A secretaria precisa de uma resposta sua.</b> Leia a última mensagem e responda abaixo; o chamado volta para análise assim que você enviar.</div></div>` : ''}
+    ${c.status === 'Aguardando aluno' ? `<div class="alert">${ICON.alert}<div><b>A secretaria precisa de uma resposta sua.</b> Leia a última mensagem e responda abaixo. O prazo da secretaria fica pausado até você responder, e o chamado volta para análise assim que você enviar.</div></div>` : ''}
     <div class="detail-grid">
       <div>
         ${c.status === 'Resolvido' ? `<div class="card" style="margin-bottom:16px;border-color:var(--ok)"><h3>Seu pedido foi resolvido</h3><p class="mut">Avalie o atendimento e confirme para encerrar. Se algo ficou pendente, reabra.</p>
@@ -507,7 +514,7 @@ function V_chamado(id) {
         <div><dt>Setor</dt><dd>${esc(t.depto)}</dd></div>
         <div><dt>Responsável</dt><dd>${r ? esc(r.nome) : '<span class="mut">Aguardando triagem</span>'}</dd></div>
         <div><dt>Aberto em</dt><dd>${dt(c.criadoEm)}</dd></div>
-        <div><dt>${c.resolvidoEm ? 'Concluído em' : 'Previsão de resposta'}</dt><dd>${dt(c.resolvidoEm || c.prazo)} ${c.status !== 'Cancelado' ? slaChip(c) : ''}</dd></div>
+        <div><dt>${c.resolvidoEm ? 'Concluído em' : 'Previsão de resposta'}</dt><dd>${dt(c.resolvidoEm || prazoEf(c))} ${c.status !== 'Cancelado' ? slaChip(c) : ''}</dd></div>
         ${c.avaliacao ? `<div><dt>Sua avaliação</dt><dd>${'★'.repeat(c.avaliacao)}${'☆'.repeat(5 - c.avaliacao)}</dd></div>` : ''}
         <div><dt>Anexos</dt><dd>${c.anexos.length ? `<ul class="files">${c.anexos.map(f => `<li><span>${ICON.clip} ${esc(f.nome)}</span></li>`).join('')}</ul>` : '<span class="mut">Nenhum</span>'}</dd></div>
       </dl>
@@ -532,7 +539,7 @@ V.secretaria = () => `<div class="wrap">
     <div class="row"><button class="btn ghost" type="button" data-act="csv">Exportar CSV</button><button class="btn" type="button" data-act="balcao">+ Chamado de balcão</button></div></div>
   <div class="kpis" id="kpis"></div>
   <form class="filters" data-form="filtros" onsubmit="return false">
-    <div class="field f-q"><label for="f-q">Buscar</label><input class="input" type="search" id="f-q" name="q" placeholder="Protocolo, aluno, matrícula ou assunto" value="${esc(F.q)}"></div>
+    <div class="field f-q"><label for="f-q">Buscar</label><input class="input" type="search" id="f-q" name="q" placeholder="Protocolo, aluno ou assunto" value="${esc(F.q)}"></div>
     <div class="field"><label for="f-st">Status</label><select class="input" id="f-st" name="status"><option value="ativos">Em andamento</option><option value="">Todos</option>${STATUS.map(s => `<option>${s}</option>`).join('')}<option value="vencidos">SLA vencido</option><option value="risco">SLA em risco</option></select></div>
     <div class="field"><label for="f-p">Prioridade</label><select class="input" id="f-p" name="prio"><option value="">Todas</option>${PRIOS.map(p => `<option>${p}</option>`).join('')}</select></div>
     <div class="field"><label for="f-d">Departamento</label><select class="input" id="f-d" name="depto"><option value="">Todos</option>${DEPTOS.map(d => `<option>${d}</option>`).join('')}</select></div>
@@ -566,7 +573,7 @@ function filtrar() {
     if (q && !(c.protocolo + ' ' + c.assunto + ' ' + a.nome + ' ' + a.matricula + ' ' + t.nome).toLowerCase().includes(q)) return false;
     return true;
   });
-  const pr = c => FINAL.has(c.status) ? Infinity : c.prazo;
+  const pr = c => FINAL.has(c.status) ? Infinity : prazoEf(c);
   const sorters = {
     prazo: (a, b) => pr(a) - pr(b) || b.criadoEm - a.criadoEm,
     recentes: (a, b) => b.criadoEm - a.criadoEm,
@@ -584,7 +591,7 @@ function kpisSec() {
     ['Aberto', at.filter(c => c.status === 'Aberto').length, 'aguardando triagem', ''],
     ['vencidos', at.filter(c => sla(c).venc).length, 'com SLA vencido', 'bad'],
     ['risco', at.filter(c => sla(c).risco).length, 'com SLA em risco', 'warn'],
-    ['Aguardando aluno', at.filter(c => c.status === 'Aguardando aluno').length, 'aguardando o aluno', ''],
+    ['Aguardando aluno', at.filter(c => c.status === 'Aguardando aluno').length, 'aguardando o aluno (SLA pausado)', ''],
     ['', pct + '%', 'cumprimento do SLA', 'ok']
   ];
   return k.map(([f, v, l, cls]) => `<button class="kpi ${cls}" type="button" data-act="kpi" data-v="${esc(f)}" title="Filtrar"><b>${v}</b><span>${l}</span></button>`).join('');
@@ -607,7 +614,9 @@ function refreshSec() {
 function refreshDetail() {
   const p = $('#dpanel'); if (!p) return;
   const c = sel && chamado(sel);
-  if (!c) { p.classList.remove('open'); p.innerHTML = `<div class="empty placeholder">${ICON.inbox}<p>Selecione um chamado na lista para ver os detalhes, responder e atualizar o status.</p></div>`; return; }
+  const keep = p.dataset.sel === (sel || '') ? p.scrollTop : 0;
+  p.dataset.sel = sel || '';
+  if (!c) { p.classList.remove('open'); syncLock(); p.innerHTML = `<div class="empty placeholder">${ICON.inbox}<p>Selecione um chamado na lista para ver os detalhes, responder e atualizar o status.</p></div>`; return; }
   const a = aluno(c.alunoId), t = tipo(c.tipoId);
   p.innerHTML = `<div class="back-row"><button class="btn ghost sm" type="button" data-act="unsel">${ICON.back} Voltar à lista</button></div>
   <div class="dh"><div class="row" style="justify-content:space-between"><span class="proto">${esc(c.protocolo)}</span>${slaChip(c)}</div>
@@ -617,7 +626,7 @@ function refreshDetail() {
     <div><dt>Aluno</dt><dd>${esc(a.nome)}<br><span class="small mut">${esc(a.matricula)} · ${esc(a.curso)}</span></dd></div>
     <div><dt>Contato</dt><dd class="small" style="overflow-wrap:anywhere">${esc(a.email)}</dd></div>
     <div><dt>Aberto em</dt><dd>${dt(c.criadoEm)}</dd></div>
-    <div><dt>Prazo (SLA ${Math.round(t.slaH * PFAT[c.prioridade])}h)</dt><dd>${dt(c.prazo)}</dd></div>
+    <div><dt>Prazo (SLA ${Math.round(t.slaH * PFAT[c.prioridade])}h)</dt><dd>${dt(prazoEf(c))}${c.pausaDesde ? '<br><span class="small mut">Pausado desde ' + dt(c.pausaDesde) + '</span>' : ''}</dd></div>
   </dl>
   <p style="margin:14px 0 0;white-space:pre-wrap;overflow-wrap:anywhere">${esc(c.descricao)}</p>
   ${c.anexos.length ? `<ul class="files">${c.anexos.map(f => `<li><span>${ICON.clip} ${esc(f.nome)}</span><small class="mut">${Math.max(1, Math.round(f.tam / 1024))} KB</small></li>`).join('')}</ul>` : ''}</div>
@@ -641,8 +650,10 @@ function refreshDetail() {
         <button class="btn sm" type="submit" data-then="">${aba === 'msg' ? 'Enviar resposta' : 'Salvar nota'}</button>
         ${aba === 'msg' ? `<button class="btn ghost sm" type="submit" data-then="Aguardando aluno">Enviar e aguardar aluno</button><button class="btn ghost sm" type="submit" data-then="Resolvido">Enviar e resolver</button>` : ''}
       </div></form></div>
-  <div class="ds"><h3 style="font-size:17px">Histórico e auditoria</h3><ol class="timeline">${[...c.eventos].reverse().map(evHtml).join('')}</ol></div>`;
+  <div class="ds"><h3 style="font-size:19px">Histórico e auditoria</h3><ol class="timeline">${[...c.eventos].reverse().map(evHtml).join('')}</ol></div>`;
   p.classList.add('open');
+  p.scrollTop = keep;
+  syncLock();
 }
 
 /* ---------- formulário de chamado (balcão e edição) ---------- */
@@ -679,14 +690,14 @@ function formChamado(c) {
 
 /* ---------- tipos de solicitação (CRUD) ---------- */
 V.tipos = () => `<div class="wrap">
-  <div class="page-head"><div><h1>Tipos de solicitação e SLA</h1><p class="mut" style="margin:6px 0 0">Cada tipo define o setor responsável, os documentos pedidos ao aluno e o prazo de resposta. O prazo final do chamado é ajustado pela prioridade: Baixa ×1,5 · Normal ×1 · Alta ×0,75 · Urgente ×0,5.</p></div>
+  <div class="page-head"><div><h1>Tipos de solicitação e SLA</h1><p class="mut" style="margin:6px 0 0">Cada tipo define o setor responsável, os documentos pedidos ao aluno e o prazo de resposta. O prazo final do chamado é ajustado pela prioridade (Baixa ×1,5 · Normal ×1 · Alta ×0,75 · Urgente ×0,5) e fica pausado enquanto o chamado aguarda o aluno.</p></div>
     <button class="btn" type="button" data-act="tipo-novo">+ Novo tipo</button></div>
   <div class="tbl-wrap"><table class="stack"><thead><tr><th>Tipo</th><th>Departamento</th><th class="num">SLA</th><th class="num">Chamados</th><th>Situação</th><th>Ações</th></tr></thead><tbody>
   ${S.tipos.map(t => {
     const n = S.chamados.filter(c => c.tipoId === t.id).length;
-    return `<tr><td><b>${esc(t.nome)}</b><br><span class="small mut">${esc(t.docs)}</span></td><td>${esc(t.depto)}</td><td class="num nowrap">${t.slaH < 48 ? t.slaH + ' h' : Math.round(t.slaH / 24) + ' dias'}</td><td class="num">${n}</td>
-      <td>${t.ativo ? '<span class="badge st-resolvido">Ativo</span>' : '<span class="badge st-fechado">Inativo</span>'}</td>
-      <td><div class="row"><button class="btn ghost sm" type="button" data-act="tipo-edit" data-id="${t.id}">Editar</button><button class="btn danger ghost sm" type="button" data-act="tipo-del" data-id="${t.id}">Excluir</button></div></td></tr>`;
+    return `<tr><td data-l="Tipo"><b>${esc(t.nome)}</b><br><span class="small mut">${esc(t.docs)}</span></td><td data-l="Departamento">${esc(t.depto)}</td><td data-l="SLA" class="num nowrap">${t.slaH < 48 ? t.slaH + ' h' : Math.round(t.slaH / 24) + ' dias'}</td><td data-l="Chamados" class="num">${n}</td>
+      <td data-l="Situação">${t.ativo ? '<span class="badge st-resolvido">Ativo</span>' : '<span class="badge st-fechado">Inativo</span>'}</td>
+      <td data-l="Ações"><div class="row"><button class="btn ghost sm" type="button" data-act="tipo-edit" data-id="${t.id}">Editar</button><button class="btn danger ghost sm" type="button" data-act="tipo-del" data-id="${t.id}">Excluir</button></div></td></tr>`;
   }).join('')}</tbody></table></div></div>`;
 
 function formTipo(t) {
@@ -752,7 +763,7 @@ function csv() {
   const lista = $('#rows') ? filtrar() : S.chamados;
   const cel = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const linhas = [['Protocolo', 'Aluno', 'Matrícula', 'Tipo', 'Departamento', 'Prioridade', 'Status', 'Responsável', 'Aberto em', 'Prazo', 'Concluído em', 'SLA', 'Avaliação'].map(cel).join(';')]
-    .concat(lista.map(c => [c.protocolo, aluno(c.alunoId).nome, aluno(c.alunoId).matricula, tipo(c.tipoId).nome, tipo(c.tipoId).depto, c.prioridade, c.status, servidor(c.responsavelId)?.nome || '', dt(c.criadoEm), dt(c.prazo), c.resolvidoEm ? dt(c.resolvidoEm) : '', sla(c).txt, c.avaliacao || ''].map(cel).join(';')));
+    .concat(lista.map(c => [c.protocolo, aluno(c.alunoId).nome, aluno(c.alunoId).matricula, tipo(c.tipoId).nome, tipo(c.tipoId).depto, c.prioridade, c.status, servidor(c.responsavelId)?.nome || '', dt(c.criadoEm), dt(prazoEf(c)), c.resolvidoEm ? dt(c.resolvidoEm) : '', sla(c).txt, c.avaliacao || ''].map(cel).join(';')));
   const txt = '﻿' + linhas.join('\n');
   modal('Exportar chamados (CSV)', `<p class="mut">${lista.length} chamado${lista.length === 1 ? '' : 's'}${$('#rows') ? ' com os filtros atuais' : ''}. Separador ponto e vírgula, pronto para o Excel.</p><textarea class="input" readonly style="min-height:180px;font-size:13px;font-family:ui-monospace,monospace">${esc(txt.slice(1))}</textarea>`,
     `<button class="btn ghost" type="button" id="csv-copy">Copiar</button><button class="btn" type="button" id="csv-dl">Baixar arquivo</button>`,
@@ -773,6 +784,7 @@ function render() {
     return;
   }
   header(r);
+  document.body.classList.remove('lock');
   $('#app').innerHTML = r.startsWith('chamado-') ? V_chamado(r.slice(8)) : V[r]();
   if (r === 'secretaria') refreshSec();
   document.title = { inicio: 'SolicitaIF — Solicitações Discentes', entrar: 'Entrar — SolicitaIF', aluno: 'Meus chamados — SolicitaIF', 'aluno-nova': 'Nova solicitação — SolicitaIF', secretaria: 'Painel — SolicitaIF', tipos: 'Tipos e SLA — SolicitaIF', relatorios: 'Relatórios — SolicitaIF' }[r] || 'Chamado — SolicitaIF';
@@ -795,6 +807,7 @@ function login(papel, id, go) {
 
 /* ================= eventos ================= */
 document.addEventListener('click', async e => {
+  if (e.target.closest('.nav a, .brand')) $('#top').classList.remove('open');
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act, c = sel && chamado(sel);
   switch (a) {
@@ -815,7 +828,7 @@ document.addEventListener('click', async e => {
     case 'confirmar': { const ch = chamado(b.dataset.id); if (!nota) { toast('Escolha uma nota de 1 a 5 antes de encerrar.', true); break; } act(ch, quem(), 'rate', nota); act(ch, quem(), 'st', 'Fechado'); save(); nota = 0; render(); toast('Obrigado! Chamado encerrado.'); break; }
     case 'reabrir': { const ch = chamado(b.dataset.id); act(ch, quem(), 'st', 'Em análise'); save(); render(); toast('Chamado reaberto. Explique o que ficou pendente.'); $('#ra')?.focus(); break; }
     case 'cancelar': { const ch = chamado(b.dataset.id); if (await confirmar('Cancelar solicitação?', `O chamado ${ch.protocolo} será cancelado e não poderá ser reaberto.`, 'Cancelar solicitação', true)) { act(ch, quem(), 'st', 'Cancelado'); save(); render(); toast('Solicitação cancelada.'); } break; }
-    case 'sel': sel = b.dataset.id; $$('.trow').forEach(r => r.setAttribute('aria-current', r.dataset.id === sel)); refreshDetail(); if (innerWidth <= 1000) $('#dpanel').scrollTop = 0; break;
+    case 'sel': sel = b.dataset.id; $$('.trow').forEach(r => r.setAttribute('aria-current', r.dataset.id === sel)); refreshDetail(); if (innerWidth <= 1000) $('.back-row button')?.focus(); break;
     case 'unsel': { const id = sel; sel = null; refreshDetail(); $$('.trow').forEach(r => r.setAttribute('aria-current', 'false')); $(`.trow[data-id="${id}"]`)?.focus(); break; }
     case 'kpi': F.status = b.dataset.v; store.set(FKEY, F); refreshSec(); break;
     case 'limpar-f': F = { ...F0 }; store.set(FKEY, F); $('#f-q').value = ''; refreshSec(); break;
@@ -839,7 +852,7 @@ document.addEventListener('click', async e => {
 
 document.addEventListener('change', e => {
   const el = e.target;
-  if (el.closest('[data-form="filtros"]') && el.name) { F[el.name] = el.value; store.set(FKEY, F); refreshSec(); return; }
+  if (el.closest('[data-form="filtros"]') && el.name && el.name !== 'q') { F[el.name] = el.value; store.set(FKEY, F); refreshSec(); return; }
   if (el.id === 'f-ord') { F.ord = el.value; store.set(FKEY, F); refreshSec(); return; }
   if (el.dataset.ch && sel) {
     const c = chamado(sel);
@@ -911,9 +924,18 @@ document.addEventListener('submit', e => {
 });
 
 document.addEventListener('keydown', e => {
+  const m = $('#modal-root .modal');
+  if (e.key === 'Tab' && m) {
+    const f = $$('a[href],button:not([disabled]),input:not([type=hidden]),select,textarea', m).filter(x => x.offsetParent !== null);
+    if (!f.length) return;
+    const a = f[0], z = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+    else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+    else if (!m.contains(document.activeElement)) { e.preventDefault(); a.focus(); }
+  }
   if (e.key === 'Escape') {
     if ($('#modal-root').children.length) closeModal();
-    else if ($('#dpanel.open') && innerWidth <= 1000) { sel = null; refreshDetail(); }
+    else if ($('#dpanel.open') && innerWidth <= 1000) { sel = null; refreshDetail(); $$('.trow').forEach(r => r.setAttribute('aria-current', 'false')); }
     else $('#top').classList.remove('open');
   }
 });
