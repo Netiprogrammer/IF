@@ -234,17 +234,28 @@ function confirmar(title, text, ok = 'Confirmar', danger = false) {
 }
 
 /* ================= cabeçalho ================= */
+/* Logo institucional: coloque o arquivo oficial em assets/logo-ifam.png (ou .svg) que ela aparece no topo.
+   Sem o arquivo, o sistema usa a marca própria do SolicitaIF. */
+let logoSrc = null, headRoute = 'inicio';
+(function probe(list) {
+  if (!list.length) return;
+  const im = new Image();
+  im.onload = () => { logoSrc = list[0]; header(headRoute); };
+  im.onerror = () => probe(list.slice(1));
+  im.src = list[0];
+})(['assets/logo-ifam.png', 'assets/logo-ifam.svg']);
 const ROTAS_NAV = {
   none: [['inicio', 'Início'], ['entrar', 'Entrar']],
   aluno: [['inicio', 'Início'], ['aluno', 'Meus chamados'], ['aluno-nova', 'Nova solicitação']],
   servidor: [['inicio', 'Início'], ['secretaria', 'Painel'], ['tipos', 'Tipos e SLA'], ['relatorios', 'Relatórios']]
 };
 function header(route) {
+  headRoute = route;
   const papel = sess?.papel || 'none';
   const base = route.startsWith('chamado-') ? 'aluno' : route;
   const u = me();
   $('#top').innerHTML = `<div class="top-in">
-    <a class="brand" href="#inicio">${'<span class="brand-mark">' + ICON.logo + '</span>'}<span class="brand-t">SolicitaIF</span></a>
+    <a class="brand" href="#inicio">${logoSrc ? `<img class="inst-logo" src="${logoSrc}" alt="IFAM">` : `<span class="brand-mark">${ICON.logo}</span>`}<span class="brand-t"><b>SolicitaIF</b><small>Campus Manaus Zona Leste</small></span></a>
     <nav class="nav" aria-label="Principal">${ROTAS_NAV[papel].map(([h, l]) => `<a href="#${h}" ${h === base ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
     <div class="top-r">
       <div class="seg" role="group" aria-label="Alternar perfil de demonstração">
@@ -266,42 +277,54 @@ V.inicio = () => {
   const pct = fin.length ? Math.round(fin.filter(c => c.resolvidoEm <= c.prazo).length / fin.length * 100) : 100;
   const notas = S.chamados.filter(c => c.avaliacao);
   const media = notas.length ? (notas.reduce((s, c) => s + c.avaliacao, 0) / notas.length).toFixed(1).replace('.', ',') : '—';
-  const mock = [...abertos].sort((a, b) => a.prazo - b.prazo).slice(0, 5);
+  const foco = [...abertos].sort((a, b) => a.prazo - b.prazo)[0];
+  const hoje = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date());
+  const gasto = foco ? Math.min(100, Math.max(4, Math.round((Date.now() - foco.criadoEm) / (foco.prazo - foco.criadoEm) * 100))) : 0;
   return `
   <section class="hero"><div class="wrap hero-in">
-    <div>
-      <h1>Pedidos à secretaria sem fila, sem papel e com prazo para responder.</h1>
-      <p class="lead">O aluno abre a solicitação pelo celular e acompanha cada passo. A Secretaria Acadêmica trabalha em um painel com prioridade, responsável, prazo (SLA) e histórico completo de cada chamado.</p>
+    <div class="hero-txt">
+      <p class="kicker"><span class="sq"></span>Desafio 4 · Automação do fluxo de solicitações discentes</p>
+      <h1>Do balcão para o celular: todo pedido com protocolo, responsável e prazo.</h1>
+      <p class="lead">O aluno abre a solicitação de onde estiver e acompanha cada passo. A Secretaria Acadêmica atende em um painel com prioridade, prazo (SLA) e histórico completo, sem fila e sem papel perdido.</p>
       <div class="row">
         <button class="btn light" type="button" data-act="demo-aluno" data-go="aluno-nova">Abrir uma solicitação</button>
         <button class="btn outline-light" type="button" data-act="demo-servidor">Ver o painel da secretaria</button>
       </div>
       <div class="stats">
         <div><b>${abertos.length}</b>chamados em andamento</div>
-        <div><b>${pct}%</b>resolvidos dentro do prazo</div>
-        <div><b>${media}</b>satisfação média (de 5)</div>
+        <div><b>${pct}%</b>resolvidos no prazo</div>
+        <div><b>${media}</b>satisfação média</div>
       </div>
     </div>
     <div class="pic" aria-hidden="true">
-      <div class="panel-mock">
-        <div class="pm-bar"><i></i><i></i><i></i><span>Painel da Secretaria Acadêmica</span></div>
-        <div class="pm-body">${mock.map(c => `<div class="pm-row"><strong>${esc(c.assunto)}</strong>${stBadge(c.status)}<span class="proto">${esc(c.protocolo)} · ${esc(tipo(c.tipoId).depto)}</span>${slaChip(c)}</div>`).join('')}</div>
+      <div class="ficha">
+        <div class="ficha-h"><b>Requerimento discente</b></div>
+        <div class="ficha-l"><span>Nome do aluno</span><i>Ana Beatriz Lima</i></div>
+        <div class="ficha-l"><span>Matrícula</span><i>2024004101</i></div>
+        <div class="ficha-l"><span>Solicitação</span><i>Histórico escolar</i></div>
+        <div class="ficha-l"><span>Finalidade</span><i>Seleção de estágio</i></div>
+        <div class="ficha-l"><span>Assinatura</span><i class="sig">Ana B. Lima</i></div>
+        <div class="stamp">Recebido<small>${esc(hoje)}</small></div>
       </div>
-      <svg class="flow-arrow" viewBox="0 0 120 60" fill="none"><path d="M4 50 C40 50 60 14 112 14" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M100 4l14 10-14 10" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <div class="phone"><div class="phone-s">
-        <div class="t">Portal do Aluno</div><div class="mut" style="font-size:11px">Nova solicitação</div>
-        <div class="ph-f">Tipo: Histórico escolar</div><div class="ph-f">Assunto: Seleção de mestrado</div>
-        <div class="ph-f tall">Descrição do pedido…</div><div class="ph-f">${ICON.clip} documento.pdf</div>
-        <div style="font-size:11px;color:#0b5a38;font-weight:700">Prazo estimado: até 3 dias</div>
-        <div class="ph-btn">Enviar solicitação</div>
-      </div></div>
+      ${foco ? `<div class="ticket">
+        <div class="ticket-h"><span>No painel da secretaria</span><span class="proto">${esc(foco.protocolo)}</span></div>
+        <strong>${esc(foco.assunto)}</strong>
+        <div class="row" style="gap:6px">${stBadge(foco.status)}${prioTxt(foco.prioridade)}</div>
+        <div class="meter"><span style="width:${gasto}%"></span></div>
+        <div class="ticket-f"><span>${esc(tipo(foco.tipoId).depto)}</span>${slaChip(foco)}</div>
+      </div>` : ''}
     </div>
-  </div></section>
+  </div>
+  <svg class="aguas" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true">
+    <path class="rio-negro" d="M0 34 C180 70 360 6 560 30 S900 74 1100 38 S1340 10 1440 30 V90 H0Z"/>
+    <path class="solimoes" d="M0 58 C220 84 420 36 640 56 S980 86 1180 60 S1380 44 1440 56 V90 H0Z"/>
+    <path class="chao" d="M0 76 C260 92 520 66 760 78 S1180 92 1440 76 V90 H0Z"/>
+  </svg></section>
 
   <section class="band" id="dor"><div class="wrap">
-    <h2>A dor e a resposta do sistema</h2>
-    <p class="mut">Stakeholders principais: alunos e Secretaria Acadêmica, com apoio das coordenações, da assistência estudantil e da TI.</p>
-    <div class="pains">
+    <h2 class="sec-t">A dor e a resposta do sistema</h2>
+    <p class="mut" style="max-width:70ch">Stakeholders principais: alunos e Secretaria Acadêmica, com apoio das coordenações, da assistência estudantil e da TI.</p>
+    <div class="pains"><div class="pains-h"><span>Hoje, no balcão</span><span></span><span>Com o SolicitaIF</span></div>
       ${[['Burocracia', 'Formulário único com tipos de pedido padronizados. Cada tipo já diz o departamento responsável, os documentos necessários e o prazo.'],
          ['Filas físicas', 'Autoatendimento 24 horas pelo celular ou computador. O balcão continua existindo, mas registra o pedido no mesmo sistema.'],
          ['Perda de documentos', 'Anexos e conversas ficam presos ao número de protocolo. Nada se perde entre setores.'],
@@ -311,7 +334,7 @@ V.inicio = () => {
   </div></section>
 
   <section class="band alt" id="como"><div class="wrap">
-    <h2>Como um pedido percorre o sistema</h2>
+    <h2 class="sec-t">Como um pedido percorre o sistema</h2>
     <div class="steps">
       ${[['Aluno abre o pedido', 'Escolhe o tipo, descreve e anexa. Recebe um protocolo e o prazo previsto na hora.'],
          ['Secretaria faz a triagem', 'Define prioridade e responsável. O prazo (SLA) é recalculado pela prioridade.'],
@@ -324,7 +347,7 @@ V.inicio = () => {
   </div></section>
 
   <section class="band deep" id="requisitos"><div class="wrap">
-    <h2 style="color:#fff">Requisitos essenciais atendidos</h2>
+    <h2 class="sec-t" style="color:#fff">Requisitos essenciais atendidos</h2>
     <div class="reqs">
       <div class="req"><h3>Portal de autoatendimento intuitivo</h3><ul>
         <li>Design centrado no usuário: uma coluna, linguagem simples, prazo exibido antes do envio.</li>
@@ -345,14 +368,14 @@ V.inicio = () => {
   </div></section>
 
   <section class="band" id="roadmap"><div class="wrap">
-    <h2>Ciclo de vida do produto — roadmap de 40 horas</h2>
+    <h2 class="sec-t">Ciclo de vida do produto — roadmap de 40 horas</h2>
     <p class="mut">Cada etapa tem uma entrega obrigatória e o progresso é cumulativo.</p>
-    <div class="road-bar" style="border-radius:8px 8px 0 0;margin-top:24px"></div>
-    <div class="road" style="margin-top:0;border-radius:0 0 14px 14px">
-      <div class="phase"><div class="ph">Fase 1</div><h3>Ideação e validação</h3><div class="sub">Viabilidade</div><ul><li>Mapa da dor e dos stakeholders</li><li>Entrevistas com alunos e secretaria</li><li>Proposta de valor</li></ul></div>
-      <div class="phase"><div class="ph">Fase 2</div><h3>Arquitetura e blueprint</h3><div class="sub">Requisitos e UML</div><ul><li>Requisitos funcionais e não funcionais</li><li>Casos de uso e diagrama de classes</li><li>Máquina de estados do chamado</li></ul></div>
-      <div class="phase"><div class="ph">Fase 3</div><h3>Construção e execução</h3><div class="sub">Desenvolvimento do MVP</div><ul><li>Portal do aluno</li><li>Painel da secretaria com CRUD e SLA</li><li>Relatórios e auditoria</li></ul><span class="tag">Este protótipo</span></div>
-      <div class="phase"><div class="ph">Fase 4</div><h3>Go-to-market</h3><div class="sub">O pitch</div><ul><li>Demonstração ao vivo</li><li>Indicadores de impacto</li><li>Próximos passos: back-end, login institucional, notificações</li></ul></div>
+    <div class="road-bar"><i></i><i></i><i></i><i></i></div>
+    <div class="road">
+      <div class="phase"><div class="ph">1</div><div class="small mut">Fase 1</div><h3>Ideação e validação</h3><div class="sub">Viabilidade</div><ul><li>Mapa da dor e dos stakeholders</li><li>Entrevistas com alunos e secretaria</li><li>Proposta de valor</li></ul></div>
+      <div class="phase"><div class="ph">2</div><div class="small mut">Fase 2</div><h3>Arquitetura e blueprint</h3><div class="sub">Requisitos e UML</div><ul><li>Requisitos funcionais e não funcionais</li><li>Casos de uso e diagrama de classes</li><li>Máquina de estados do chamado</li></ul></div>
+      <div class="phase now"><div class="ph">3</div><div class="small mut">Fase 3</div><h3>Construção e execução</h3><div class="sub">Desenvolvimento do MVP</div><ul><li>Portal do aluno</li><li>Painel da secretaria com CRUD e SLA</li><li>Relatórios e auditoria</li></ul><span class="tag">Este protótipo</span></div>
+      <div class="phase"><div class="ph">4</div><div class="small mut">Fase 4</div><h3>Go-to-market</h3><div class="sub">O pitch</div><ul><li>Demonstração ao vivo</li><li>Indicadores de impacto</li><li>Próximos passos: back-end, login institucional, notificações</li></ul></div>
     </div>
     <div class="motto">O sucesso exige cadência ágil.</div>
   </div></section>`;
