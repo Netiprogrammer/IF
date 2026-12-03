@@ -1,5 +1,7 @@
 # SolicitaIF — Automação do Fluxo de Solicitações Discentes
 
+[![Testes](https://github.com/Netiprogrammer/IF/actions/workflows/testes.yml/badge.svg)](https://github.com/Netiprogrammer/IF/actions/workflows/testes.yml)
+
 **Desafio 4 · IFAM, Campus Manaus Zona Leste**
 
 Portal de autoatendimento para alunos e painel de controle para a Secretaria Acadêmica. Cada pedido vira um chamado com **protocolo, responsável e prazo (SLA)**, com CRUD completo e trilha de auditoria.
