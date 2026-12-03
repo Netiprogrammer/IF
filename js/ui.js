@@ -1,0 +1,181 @@
+/* =====================================================================
+   SolicitaIF · ui.js
+   Componentes visuais reutilizáveis, avisos, janelas e os dois layouts:
+   site público e área logada (menu lateral / barra inferior no celular).
+   ===================================================================== */
+'use strict';
+
+/* Registro de ações: cada tela registra seus handlers aqui e o main.js
+   faz a delegação de eventos (um único listener por tipo de evento). */
+const ACT = {};      // data-act="nome"          → ACT.nome(el, evento)
+const FORMS = {};    // <form data-form="nome">  → FORMS.nome(form, evento)
+const CHANGE = [];   // funções chamadas em todo evento "change"
+const INPUT = [];    // funções chamadas em todo evento "input"
+
+/* ---------- logo institucional ----------
+   Usa assets/logo-ifam.png quando o arquivo existe; senão, a marca própria. */
+let LOGO = null;
+const logoProbe = new Promise(res => {
+  const im = new Image();
+  im.onload = () => { LOGO = 'assets/logo-ifam.png'; res(); };
+  im.onerror = () => res();
+  im.src = 'assets/logo-ifam.png';
+});
+const logoImg = () => LOGO ? `<img class="logo-ifam" src="${LOGO}" alt="Instituto Federal do Amazonas">` : `<span class="mark">${ICON.logo}</span>`;
+const brand = (href = '#inicio') => `<a class="brand" href="${href}" aria-label="SolicitaIF — página inicial">${logoImg()}${LOGO ? '<span class="sep"></span>' : ''}<span class="name"><b>SolicitaIF</b><small>Campus Manaus Zona Leste</small></span></a>`;
+
+/* ---------- pequenos componentes ---------- */
+const stBadge = st => `<span class="badge ${STCLS[st] || ''}">${esc(st)}</span>`;
+function slaChip(c) {
+  const s = sla(c);
+  const ic = s.k === 'pause' ? ICON.pause : s.fim ? ICON.check : s.k === 'bad' ? ICON.alert : ICON.clock;
+  return `<span class="sla sla-${s.k}">${ic}${esc(s.txt)}</span>`;
+}
+const prioTxt = p => `<span class="prio prio-${esc(p)}"><i><b></b><b></b><b></b></i>${esc(p)}</span>`;
+function pbar(c) {
+  const s = sla(c);
+  const cls = s.k === 'bad' ? 'bad' : s.k === 'warn' ? 'warn' : s.k === 'pause' ? 'pause' : s.k === 'na' ? 'na' : '';
+  return `<div class="pbar ${cls}" title="Prazo consumido"><i style="width:${Math.round(consumo(c) * 100)}%"></i></div>`;
+}
+const avatar = (u, s) => `<span class="avatar ${u?.papel || ''}" ${s ? `style="--s:${s}px"` : ''} aria-hidden="true">${esc(initials(u?.nome))}</span>`;
+const papelTxt = u => u.papel === 'aluno' ? `Aluno · ${u.matricula}` : `Servidor · ${u.setor}`;
+const emptyBox = (icon, titulo, texto, cta = '') => `<div class="empty"><div class="ill">${icon}</div><h3>${titulo}</h3><p>${texto}</p>${cta}</div>`;
+const fieldErr = name => `<span class="err" data-err="${name}"></span>`;
+function pwField(id, name, label, auto, extra = '') {
+  return `<div class="field"><label for="${id}">${label}</label><div class="pw"><input class="input" id="${id}" name="${name}" type="password" autocomplete="${auto}" ${extra}><button type="button" data-act="pw-toggle" aria-label="Mostrar senha">${ICON.eye}</button></div>${fieldErr(name)}</div>`;
+}
+/** Mostra os erros de validação embaixo de cada campo do formulário. */
+function showErrors(form, erros = {}) {
+  $$('[data-err]', form).forEach(el => { el.textContent = erros[el.dataset.err] || ''; });
+  $$('.input', form).forEach(el => el.classList.toggle('bad', !!erros[el.name]));
+  const firstBad = $$('.input', form).find(el => erros[el.name]);
+  firstBad && firstBad.focus();
+}
+
+/* ---------- avisos ---------- */
+function toast(msg, bad) {
+  const box = $('#toasts');
+  const t = document.createElement('div');
+  const kind = bad === 'info' ? 'info' : bad ? 'bad' : '';
+  t.className = 'toast ' + kind;
+  t.innerHTML = (kind === 'info' ? ICON.info : kind ? ICON.alert : ICON.check) + `<span>${esc(msg)}</span>`;
+  box.append(t);
+  while (box.children.length > 2) box.firstChild.remove();
+  setTimeout(() => t.remove(), 3000);
+}
+
+/* ---------- janelas ---------- */
+let lastFocus = null;
+function modal(title, body, foot, onMount) {
+  lastFocus = document.activeElement;
+  $('#modal-root').innerHTML = `<div class="modal-bg" data-act="modal-bg"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
+    <div class="mh"><h2 id="mt">${esc(title)}</h2><button class="icon-btn" type="button" data-act="modal-close" aria-label="Fechar">${ICON.close}</button></div>
+    <div class="mb">${body}</div><div class="mf">${foot}</div></div></div>`;
+  const m = $('#modal-root .modal');
+  syncLock();
+  onMount && onMount(m);
+  (m.querySelector('[autofocus]') || m.querySelector('.mb input, .mb select, .mb textarea') || m.querySelector('.mf .btn:last-child')).focus();
+  return m;
+}
+function closeModal() {
+  $('#modal-root').innerHTML = '';
+  syncLock();
+  lastFocus && lastFocus.isConnected && lastFocus.focus();
+}
+function confirmar(title, text, ok = 'Confirmar', danger = false) {
+  return new Promise(res => {
+    let done = false;
+    const m = modal(title, `<p style="margin:0">${esc(text)}</p>`, `<button class="btn sec" type="button" data-act="modal-close">Voltar</button><button class="btn ${danger ? 'danger' : ''}" type="button" id="m-ok">${esc(ok)}</button>`);
+    $('#m-ok', m).onclick = () => { done = true; closeModal(); res(true); };
+    const obs = new MutationObserver(() => { if (!$('#modal-root').children.length) { obs.disconnect(); if (!done) res(false); } });
+    obs.observe($('#modal-root'), { childList: true });
+  });
+}
+const overlayOpen = () => !!$('#modal-root').children.length || !!$('.sheet-menu');
+function syncLock() {
+  document.body.classList.toggle('lock', overlayOpen() || (!!$('#dpanel.open') && innerWidth <= 1100));
+}
+
+/* ---------- layout público ---------- */
+function publicShell(content) {
+  const u = eu();
+  return `<header class="site-head"><div class="in">${brand()}
+    <nav class="site-nav" aria-label="Seções">
+      <button type="button" data-act="scroll" data-to="problema">O problema</button>
+      <button type="button" data-act="scroll" data-to="como">Como funciona</button>
+      <button type="button" data-act="scroll" data-to="requisitos">Requisitos</button>
+      <button type="button" data-act="scroll" data-to="professor">Testar</button>
+      <button type="button" data-act="scroll" data-to="roadmap">Roadmap</button>
+    </nav>
+    <div class="act">${u ? `<a class="btn" href="#${casa(u)}">Ir para o ${u.papel === 'aluno' ? 'portal' : 'painel'} ${ICON.arrow}</a>`
+      : `<a class="btn ghost" href="#entrar">Entrar</a><a class="btn" href="#cadastro">Criar conta</a>`}</div>
+  </div></header>
+  <main id="conteudo" tabindex="-1">${content}</main>
+  <footer class="site-foot"><div class="in">
+    <div><div class="brand"><span class="mark">${ICON.logo}</span><span class="name"><b>SolicitaIF</b><small>Solicitações discentes</small></span></div>
+      <p style="margin:0;max-width:44ch">Protótipo acadêmico do Desafio 4 — Automação do Fluxo de Solicitações Discentes. IFAM, Campus Manaus Zona Leste.</p></div>
+    <div><h4>Sistema</h4><button class="link" type="button" data-go="entrar">Entrar</button><button class="link" type="button" data-go="cadastro">Criar conta de aluno</button><button class="link" type="button" data-go="cadastro-servidor">Criar conta de servidor</button></div>
+    <div><h4>Projeto</h4><button class="link" type="button" data-act="scroll" data-to="requisitos">Requisitos</button><button class="link" type="button" data-act="scroll" data-to="roadmap">Roadmap de 40 horas</button><button class="link" type="button" data-act="scroll" data-to="professor">Roteiro de teste</button></div>
+  </div><div class="base"><span>Os dados ficam salvos somente neste navegador. Não é um sistema oficial da instituição.</span><span>Feito com HTML, CSS e JavaScript puro.</span></div></footer>`;
+}
+
+/* ---------- layout da área logada ---------- */
+function navItems(u) {
+  if (u.papel === 'aluno') {
+    const meus = DB.chamados.filter(c => c.alunoId === u.id);
+    const pend = meus.filter(c => c.status === 'Aguardando aluno' || c.status === 'Resolvido').length;
+    return [['aluno', 'Meus chamados', ICON.inbox, pend, 'Chamados'], ['aluno-nova', 'Nova solicitação', ICON.plus, 0, 'Nova'], ['conta', 'Minha conta', ICON.user, 0, 'Conta']];
+  }
+  const triagem = DB.chamados.filter(c => c.status === 'Aberto' && !c.responsavelId).length;
+  return [['secretaria', 'Fila de chamados', ICON.inbox, triagem, 'Fila'], ['relatorios', 'Relatórios', ICON.chart, 0, 'Relatórios'], ['tipos', 'Tipos e SLA', ICON.tag, 0, 'Tipos'], ['usuarios', 'Usuários', ICON.users, 0, 'Usuários'], ['conta', 'Minha conta', ICON.user, 0, 'Conta']];
+}
+function appShell(route, content) {
+  const u = eu();
+  const base = route.startsWith('chamado-') ? 'aluno' : route;
+  const items = navItems(u);
+  const link = ([h, l, ic, n]) => `<a class="nav-a" href="#${h}" ${h === base ? 'aria-current="page"' : ''}>${ic}<span>${l}</span>${n ? `<span class="cnt" aria-label="${n} pendentes">${n}</span>` : ''}</a>`;
+  return `<div class="shell">
+    <aside class="side" aria-label="Menu">
+      ${brand('#' + casa(u))}
+      <div class="grp">${u.papel === 'aluno' ? 'Portal do aluno' : 'Secretaria acadêmica'}</div>
+      <nav>${items.slice(0, u.papel === 'aluno' ? 2 : 4).map(link).join('')}</nav>
+      <div class="grp">Conta</div>
+      <nav>${items.slice(u.papel === 'aluno' ? 2 : 4).map(link).join('')}<a class="nav-a" href="#inicio">${ICON.home}<span>Página inicial</span></a></nav>
+      <div class="me">${avatar(u)}<span><b>${esc(u.nome)}</b><small>${esc(papelTxt(u))}</small></span><button class="icon-btn" type="button" data-act="sair" aria-label="Sair" title="Sair">${ICON.logout}</button></div>
+    </aside>
+    <div>
+      <header class="mtop">${brand('#' + casa(u))}<button class="avatar ${u.papel}" type="button" data-act="me-menu" aria-label="Menu da conta">${esc(initials(u.nome))}</button></header>
+      <main class="main" id="conteudo" tabindex="-1">${content}</main>
+    </div>
+    <nav class="tabbar" aria-label="Navegação">${items.map(([h, , ic, n, curto]) => `<a href="#${h}" ${h === base ? 'aria-current="page"' : ''}>${ic}<span>${curto}</span>${n ? `<span class="cnt">${n}</span>` : ''}</a>`).join('')}</nav>
+  </div>`;
+}
+ACT['me-menu'] = () => {
+  const u = eu();
+  const el = document.createElement('div');
+  el.className = 'sheet-menu';
+  el.innerHTML = `<div class="in" role="dialog" aria-label="Conta"><div class="grab"></div>
+    <div class="who">${avatar(u, 44)}<span><b>${esc(u.nome)}</b><br><small class="mut">${esc(u.email)}</small></span></div>
+    <a class="nav-a" href="#conta">${ICON.user}<span>Minha conta</span></a>
+    <a class="nav-a" href="#inicio">${ICON.home}<span>Página inicial</span></a>
+    <button class="nav-a" type="button" data-act="sair" style="width:100%;border:0;background:none;color:var(--red)">${ICON.logout}<span>Sair</span></button></div>`;
+  el.addEventListener('click', e => { if (e.target === el || e.target.closest('a')) { el.remove(); syncLock(); } });
+  document.body.append(el);
+  syncLock();
+  $('a', el).focus();
+};
+/** Atualiza só os contadores do menu (sem redesenhar a página). */
+function atualizarContadores() {
+  const u = eu(); if (!u) return;
+  for (const [h, , , n] of navItems(u)) {
+    $$(`.nav-a[href="#${h}"], .tabbar a[href="#${h}"]`).forEach(a => {
+      let c = $('.cnt', a);
+      if (!n) { c && c.remove(); return; }
+      if (!c) { c = document.createElement('span'); c.className = 'cnt'; a.append(c); }
+      c.textContent = n;
+    });
+  }
+}
+/** Página inicial de cada perfil. */
+const casa = u => u.papel === 'aluno' ? 'aluno' : 'secretaria';
+const pageHead = (titulo, sub = '', acoes = '', crumb = '') => `<div class="ph"><div>${crumb}<h1>${titulo}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${acoes ? `<div class="row">${acoes}</div>` : ''}</div>`;

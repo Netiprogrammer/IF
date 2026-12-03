@@ -2,33 +2,31 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SolicitaIF — Solicitações Discentes</title>
-<meta name="description" content="Protótipo do Desafio 4: automação do fluxo de solicitações discentes, com portal do aluno, painel da secretaria, CRUD e SLA.">
-<meta name="theme-color" content="#195c26">
+<meta name="description" content="Portal do aluno e painel da secretaria com protocolo, responsável e prazo (SLA). Protótipo do Desafio 4 — IFAM Campus Manaus Zona Leste.">
+<meta name="theme-color" content="#2f9e41">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <meta property="og:title" content="SolicitaIF — Solicitações Discentes">
-<meta property="og:description" content="Portal do aluno e painel da secretaria com protocolo, responsável e prazo (SLA). Protótipo do Desafio 4.">
+<meta property="og:description" content="Portal do aluno e painel da secretaria com protocolo, responsável e prazo (SLA).">
 <meta property="og:type" content="website">
-<link rel="preload" href="fonts/barlow-semi-condensed-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/plus-jakarta-sans-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/plus-jakarta-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<a class="skip" href="#app">Pular para o conteúdo</a>
-<header class="top" id="top"></header>
-<main id="app" tabindex="-1"><p class="loading">Carregando o SolicitaIF…</p></main>
-<footer class="foot" id="foot">
-  <div class="foot-in">
-    <div>
-      <strong>SolicitaIF</strong> — protótipo acadêmico do Desafio 4: Automação do Fluxo de Solicitações Discentes.
-      <br>Dados fictícios, guardados apenas neste navegador. Não é um sistema oficial da instituição.
-    </div>
-    <button class="btn ghost sm" type="button" data-act="reset">Restaurar dados de demonstração</button>
-  </div>
-</footer>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<div id="root"><p class="loading">Carregando o SolicitaIF…</p></div>
 <div id="modal-root"></div>
-<div id="toasts" aria-live="polite"></div>
+<div id="toasts" role="status" aria-live="polite"></div>
 <noscript><p class="loading">Ative o JavaScript para usar o SolicitaIF.</p></noscript>
-<script src="js/app.js"></script>
+<script src="js/core.js"></script>
+<script src="js/data.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/views-public.js"></script>
+<script src="js/views-aluno.js"></script>
+<script src="js/views-secretaria.js"></script>
+<script src="js/main.js"></script>
 </body>
 </html>

@@ -1,0 +1,248 @@
+/* =====================================================================
+   SolicitaIF · views-aluno.js
+   Portal do aluno (lista, nova solicitação, detalhe) e "Minha conta".
+   ===================================================================== */
+'use strict';
+
+const DRAFT = () => 'solicitaif:rascunho:' + eu().id;
+let fAluno = 'todos', qAluno = '', nota = 0;
+
+/* ---------------- meus chamados ---------------- */
+V.aluno = () => {
+  const u = eu();
+  const meus = DB.chamados.filter(c => c.alunoId === u.id);
+  const aguard = meus.filter(c => c.status === 'Aguardando aluno');
+  const resolv = meus.filter(c => c.status === 'Resolvido');
+  const lista = links => links.map(c => `<a href="#chamado-${c.id}">${esc(c.protocolo)} — ${esc(c.assunto)}</a>`).join(', ');
+  return appShell('aluno', `
+    ${pageHead(`Olá, ${esc(first(u.nome))}`, `${esc(u.curso)} · matrícula ${esc(u.matricula)}`, `<a class="btn" href="#aluno-nova">${ICON.plus}Nova solicitação</a>`)}
+    ${aguard.length ? `<div class="note warn">${ICON.alert}<p><b>A secretaria está aguardando você.</b> Responda para o atendimento continuar: ${lista(aguard)}</p></div>` : ''}
+    ${resolv.length ? `<div class="note ok">${ICON.check}<p><b>${resolv.length > 1 ? 'Pedidos resolvidos' : 'Pedido resolvido'}!</b> Confirme e avalie o atendimento: ${lista(resolv)}</p></div>` : ''}
+    <div class="kpis">
+      <div class="kpi info"><span class="k-l"><i></i>Em andamento</span><b>${meus.filter(c => !FINAL.has(c.status)).length}</b></div>
+      <div class="kpi warn"><span class="k-l"><i></i>Aguardando você</span><b>${aguard.length}</b></div>
+      <div class="kpi ok"><span class="k-l"><i></i>Concluídos</span><b>${meus.filter(c => c.status === 'Resolvido' || c.status === 'Fechado').length}</b></div>
+      <div class="kpi"><span class="k-l"><i></i>Total de pedidos</span><b>${meus.length}</b></div>
+    </div>
+    ${meus.length ? `<div class="toolbar">
+      <div class="seg" role="group" aria-label="Filtrar">${[['todos', 'Todos'], ['andamento', 'Em andamento'], ['concluidos', 'Encerrados']].map(([k, l]) => `<button type="button" data-act="faluno" data-v="${k}" aria-pressed="${fAluno === k}">${l}</button>`).join('')}</div>
+      <label class="search"><span class="sr">Buscar</span>${ICON.search}<input class="input" type="search" id="qa" placeholder="Buscar por protocolo ou assunto" value="${esc(qAluno)}"></label>
+    </div><div class="tlist" id="alist">${alunoLista(meus)}</div>`
+    : `<div class="card">${emptyBox(ICON.inbox, 'Você ainda não tem solicitações', 'Abra o seu primeiro pedido à secretaria. Você recebe um protocolo e o prazo previsto na hora.', `<a class="btn" href="#aluno-nova">${ICON.plus}Abrir solicitação</a>`)}</div>`}`);
+};
+function alunoLista(meus) {
+  const q = norm(qAluno.trim());
+  const l = meus.filter(c => fAluno === 'todos' || (fAluno === 'andamento' ? !FINAL.has(c.status) : FINAL.has(c.status)))
+    .filter(c => !q || norm(c.protocolo + ' ' + c.assunto + ' ' + tipo(c.tipoId).nome).includes(q))
+    .sort((a, b) => b.atualizadoEm - a.atualizadoEm);
+  if (!l.length) return `<div class="card">${emptyBox(ICON.search, 'Nada encontrado', 'Nenhum chamado corresponde a este filtro.')}</div>`;
+  return l.map(c => `<a class="tcard" href="#chamado-${c.id}">
+    <div><div class="tt"><span class="proto">${esc(c.protocolo)}</span><span>·</span><span>${esc(tipo(c.tipoId).nome)}</span></div>
+      <h3>${esc(c.assunto)}</h3>
+      <div class="meta">Aberto em ${dia(c.criadoEm)} · atualizado ${rel(c.atualizadoEm)}</div></div>
+    <div class="side-r">${stBadge(c.status)}${c.status === 'Cancelado' ? '' : pbar(c)}<span class="meta">${c.status === 'Cancelado' ? '' : c.resolvidoEm ? 'Concluído em ' + dia(c.resolvidoEm) : c.pausaDesde ? 'Prazo pausado' : 'Resposta até ' + dt(prazoEf(c))}</span></div></a>`).join('');
+}
+ACT.faluno = b => { fAluno = b.dataset.v; render(); };
+INPUT.push(el => { if (el.id === 'qa') { qAluno = el.value; $('#alist').innerHTML = alunoLista(DB.chamados.filter(c => c.alunoId === eu().id)); } });
+
+/* ---------------- nova solicitação ---------------- */
+let rasc = null;
+V['aluno-nova'] = () => {
+  rasc = store.get(DRAFT()) || { tipoId: '', assunto: '', descricao: '', anexos: [] };
+  const grupos = DEPTOS.map(d => [d, DB.tipos.filter(t => t.ativo && t.depto === d)]).filter(([, l]) => l.length);
+  return appShell('aluno-nova', `
+    ${pageHead('Nova solicitação', 'Preencha os campos abaixo. Seu rascunho é salvo automaticamente.', '', `<a class="crumb" href="#aluno">${ICON.back}Meus chamados</a>`)}
+    <div class="form-grid">
+      <form class="card card-b" data-form="nova" novalidate>
+        <div class="field"><label for="n-tipo">O que você precisa?</label>
+          <select class="input" id="n-tipo" name="tipoId"><option value="">Selecione o tipo de solicitação</option>
+          ${grupos.map(([d, l]) => `<optgroup label="${esc(d)}">${l.map(t => `<option value="${t.id}" ${rasc.tipoId === t.id ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</optgroup>`).join('')}</select>${fieldErr('tipoId')}</div>
+        <div class="field"><label for="n-assunto">Assunto</label>
+          <input class="input" id="n-assunto" name="assunto" maxlength="90" placeholder="Ex.: Declaração para o estágio" value="${esc(rasc.assunto)}">${fieldErr('assunto')}</div>
+        <div class="field"><label for="n-desc">Descreva o pedido</label>
+          <textarea class="input" id="n-desc" name="descricao" maxlength="1500" placeholder="Conte o que você precisa e para quê. Quanto mais claro, mais rápida a resposta.">${esc(rasc.descricao)}</textarea>
+          <span class="hint"><span id="n-count">${rasc.descricao.length}</span>/1500 caracteres</span>${fieldErr('descricao')}</div>
+        <div class="field"><label for="n-file">Anexos <span class="mut" style="font-weight:500">(opcional)</span></label>
+          <input class="input" id="n-file" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+          <span class="hint">PDF, imagem ou Word, até 10 MB cada. Nesta demonstração, só o nome e o tamanho do arquivo são guardados.</span>
+          <ul class="files" id="n-files">${filesHtml(rasc.anexos, true)}</ul></div>
+        <label class="check"><input type="checkbox" name="decl"> Declaro que as informações e os documentos enviados são verdadeiros.</label>
+        <div class="field" style="margin:4px 0 0">${fieldErr('decl')}</div>
+        <div class="row" style="margin-top:20px;justify-content:space-between"><button class="btn ghost" type="button" data-act="limpar-rasc">Limpar formulário</button><button class="btn lg" type="submit">${ICON.send}Enviar solicitação</button></div>
+      </form>
+      <aside class="form-aside"><div id="n-aside">${tipoAside(rasc.tipoId)}</div>
+        <div class="card card-b"><h3>Depois de enviar</h3><ul class="small mut" style="margin:0;padding-left:18px;display:grid;gap:6px">
+          <li>Você recebe um número de protocolo.</li><li>A secretaria responde por aqui, dentro do prazo.</li><li>Se pedirem um documento, você é avisado no topo da página.</li></ul></div></aside>
+    </div>`);
+};
+const fmtKB = b => (b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
+const filesHtml = (l, rm) => l.map((f, i) => `<li>${ICON.clip}<span>${esc(f.nome)}</span><small>${fmtKB(f.tam)}</small>${rm ? `<button type="button" data-act="rm-file" data-i="${i}" aria-label="Remover ${esc(f.nome)}">Remover</button>` : ''}</li>`).join('');
+function tipoAside(id) {
+  const t = DB.tipos.find(x => x.id === id);
+  if (!t) return `<div class="card card-b"><h3>Prazo e documentos</h3><p class="mut small" style="margin:0">Escolha o tipo de solicitação para ver o setor responsável, o que anexar e em quanto tempo a secretaria responde.</p></div>`;
+  return `<div class="card card-b tipo-card"><span class="small mut" style="font-weight:600">Prazo de resposta</span><div class="big">até ${slaTxt(t.slaH)}</div>
+    <dl class="facts"><div><dt>Setor responsável</dt><dd>${esc(t.depto)}</dd></div><div><dt>O que anexar</dt><dd>${esc(t.docs)}</dd></div></dl></div>`;
+}
+const salvarRasc = () => store.set(DRAFT(), rasc);
+CHANGE.push(el => {
+  if (el.id === 'n-tipo') { rasc.tipoId = el.value; salvarRasc(); $('#n-aside').innerHTML = tipoAside(el.value); }
+  if (el.id === 'n-file') {
+    for (const f of el.files) {
+      if (f.size > 10 * 1048576) { toast(`${f.name} passa de 10 MB.`, true); continue; }
+      if (rasc.anexos.length >= 5) { toast('Máximo de 5 anexos por solicitação.', true); break; }
+      rasc.anexos.push({ nome: f.name, tam: f.size });
+    }
+    el.value = ''; salvarRasc(); $('#n-files').innerHTML = filesHtml(rasc.anexos, true);
+  }
+});
+INPUT.push(el => {
+  if (el.form?.dataset.form === 'nova' && (el.name === 'assunto' || el.name === 'descricao')) {
+    rasc[el.name] = el.value; salvarRasc();
+    if (el.name === 'descricao') $('#n-count').textContent = el.value.length;
+  }
+});
+ACT['rm-file'] = b => { rasc.anexos.splice(+b.dataset.i, 1); salvarRasc(); $('#n-files').innerHTML = filesHtml(rasc.anexos, true); };
+ACT['limpar-rasc'] = () => { store.del(DRAFT()); render(); };
+FORMS.nova = f => {
+  const d = { tipoId: f.tipoId.value, assunto: f.assunto.value.trim(), descricao: f.descricao.value.trim() };
+  const erros = {};
+  if (!DB.tipos.some(t => t.id === d.tipoId && t.ativo)) erros.tipoId = 'Escolha um tipo de solicitação.';
+  if (d.assunto.length < 5) erros.assunto = 'Escreva um assunto com pelo menos 5 caracteres.';
+  if (d.descricao.length < 15) erros.descricao = 'Descreva o pedido com pelo menos 15 caracteres.';
+  if (!f.decl.checked) erros.decl = 'Confirme a declaração para enviar.';
+  if (Object.keys(erros).length) { showErrors(f, erros); return; }
+  const c = novoChamado({ ...d, alunoId: eu().id, anexos: rasc.anexos }, eu().id);
+  salvar(); store.del(DRAFT());
+  toast(`Solicitação enviada. Protocolo ${c.protocolo}.`);
+  go('chamado-' + c.id);
+};
+
+/* ---------------- detalhe do chamado ---------------- */
+function viewChamado(id) {
+  const u = eu(), c = chamado(id);
+  if (!c || c.alunoId !== u.id) return appShell('aluno', `<div class="card">${emptyBox(ICON.inbox, 'Chamado não encontrado', 'Ele pode ter sido removido pela secretaria.', `<a class="btn" href="#aluno">Voltar aos meus chamados</a>`)}</div>`);
+  const t = tipo(c.tipoId), r = c.responsavelId && usuario(c.responsavelId);
+  const etapas = ['Aberto', 'Em análise', 'Resolvido', 'Fechado'];
+  const pos = c.status === 'Aguardando aluno' ? 1 : etapas.indexOf(c.status);
+  const evs = c.eventos.filter(e => !e.interno);
+  return appShell('aluno', `
+    ${pageHead(esc(c.assunto), `<span class="proto">Protocolo ${esc(c.protocolo)}</span> · ${esc(t.nome)}`, stBadge(c.status), `<a class="crumb" href="#aluno">${ICON.back}Meus chamados</a>`)}
+    ${c.status === 'Cancelado' ? '' : `<div class="track">${etapas.map((s, i) => `<div class="${i < pos || (i === pos && i === 3) ? 'on' : ''} ${i === pos && i < 3 ? 'cur on' : ''}"><i>${i === pos && i < 3 ? ICON.dot : ICON.check}</i>${i === 1 && c.status === 'Aguardando aluno' ? 'Aguardando você' : s}</div>`).join('')}</div>`}
+    ${c.status === 'Aguardando aluno' ? `<div class="note warn">${ICON.alert}<p><b>A secretaria precisa de uma resposta sua.</b> Leia a última mensagem e responda abaixo. O prazo da secretaria fica pausado até você responder.</p></div>` : ''}
+    <div class="dgrid">
+      <div style="display:grid;gap:16px">
+        ${c.status === 'Resolvido' ? `<div class="card card-b" style="border-color:color-mix(in srgb,var(--brand) 40%,var(--line))"><h3>Seu pedido foi resolvido</h3><p class="mut">Como foi o atendimento? Avalie e confirme para encerrar. Se algo ficou pendente, reabra o chamado.</p>
+          <div class="stars" role="radiogroup" aria-label="Nota do atendimento">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" aria-checked="${nota === n}" aria-label="${n} de 5" class="${n <= nota ? 'on' : ''}" data-act="nota" data-v="${n}">${ICON.star}</button>`).join('')}</div>
+          <div class="row" style="margin-top:16px"><button class="btn" type="button" data-act="confirmar" data-id="${c.id}">${ICON.check}Confirmar e encerrar</button><button class="btn sec" type="button" data-act="reabrir" data-id="${c.id}">Reabrir chamado</button></div></div>` : ''}
+        <section class="card"><div class="card-h"><h3>Conversa e andamento</h3><span class="small mut">${evs.length} registro${evs.length === 1 ? '' : 's'}</span></div>
+          <div class="card-b">
+            <div class="ev" style="padding-left:0;padding-bottom:20px"><div class="h"><b>Seu pedido</b> · ${dt(c.criadoEm)}</div><div class="bubble">${esc(c.descricao)}</div></div>
+            <ol class="tl">${evs.map(evHtml).join('')}</ol>
+          </div>
+          ${FINAL.has(c.status) ? '' : `<form class="card-b" style="border-top:1px solid var(--line)" data-form="resp-aluno" data-id="${c.id}">
+            <div class="field"><label for="ra">Enviar mensagem</label><textarea class="input" id="ra" name="txt" maxlength="1500" placeholder="Escreva sua resposta para a secretaria…" style="min-height:96px"></textarea></div>
+            <div class="row" style="justify-content:space-between"><input class="input" type="file" name="arq" style="max-width:300px" aria-label="Anexar arquivo"><button class="btn" type="submit">${ICON.send}Enviar</button></div></form>`}
+        </section>
+      </div>
+      <aside class="card card-b"><dl class="facts">
+        <div><dt>Setor</dt><dd>${esc(t.depto)}</dd></div>
+        <div><dt>Responsável</dt><dd>${r ? esc(r.nome) : '<span class="mut">Aguardando triagem</span>'}</dd></div>
+        <div><dt>Aberto em</dt><dd>${dt(c.criadoEm)}</dd></div>
+        ${c.status === 'Cancelado' ? '' : `<div><dt>${c.resolvidoEm ? 'Concluído em' : 'Prazo de resposta'}</dt><dd>${c.resolvidoEm ? dt(c.resolvidoEm) : c.pausaDesde ? 'Pausado enquanto aguarda você' : dt(prazoEf(c))}</dd></div>
+        <div><dt>Situação do prazo</dt><dd style="display:grid;gap:8px">${slaChip(c)}${pbar(c)}</dd></div>`}
+        ${c.avaliacao ? `<div><dt>Sua avaliação</dt><dd style="color:#f5a400;letter-spacing:2px">${'★'.repeat(c.avaliacao)}<span style="color:var(--line-2)">${'★'.repeat(5 - c.avaliacao)}</span></dd></div>` : ''}
+        <div><dt>Anexos</dt><dd>${c.anexos.length ? `<ul class="files">${filesHtml(c.anexos)}</ul>` : '<span class="mut">Nenhum</span>'}</dd></div>
+      </dl>
+      ${c.status === 'Aberto' ? `<button class="btn danger sec block" style="margin-top:20px" type="button" data-act="cancelar" data-id="${c.id}">Cancelar solicitação</button>` : ''}
+      </aside>
+    </div>`);
+}
+/** Item da linha do tempo, usado pelo aluno e pela secretaria. */
+function evHtml(e) {
+  const fala = e.k === 'msg' || e.k === 'nota';
+  const cls = e.k === 'msg' ? 'msg from-' + e.papel : e.k === 'nota' ? 'nota' : '';
+  const tag = e.papel === 'servidor' ? '<span class="rtag">Secretaria</span>' : e.papel === 'aluno' ? '<span class="rtag">Aluno</span>' : '';
+  return `<li class="ev ${cls}"><span class="dot">${e.k === 'nota' ? ICON.note : fala ? ICON.msg : ICON.dot}</span>${fala
+    ? `<div class="h"><b>${esc(e.autor)}</b>${tag}${e.k === 'nota' ? ' · nota interna' : ''} · ${dt(e.em)}</div><div class="bubble">${esc(e.txt)}</div>`
+    : `<div class="h"><b>${esc(e.autor)}</b> — ${esc(e.txt)} <span class="nowrap">· ${dt(e.em)}</span></div>`}</li>`;
+}
+ACT.nota = b => { nota = +b.dataset.v; render(); };
+ACT.confirmar = b => {
+  const c = chamado(b.dataset.id);
+  if (!nota) { toast('Escolha uma nota de 1 a 5 antes de encerrar.', true); return; }
+  act(c, eu().id, 'rate', nota); act(c, eu().id, 'st', 'Fechado'); salvar(); nota = 0; render();
+  toast('Obrigado pela avaliação! Chamado encerrado.');
+};
+ACT.reabrir = b => {
+  const c = chamado(b.dataset.id);
+  act(c, eu().id, 'st', 'Em análise'); salvar(); render();
+  toast('Chamado reaberto. Conte o que ficou pendente.'); $('#ra')?.focus();
+};
+ACT.cancelar = async b => {
+  const c = chamado(b.dataset.id);
+  if (await confirmar('Cancelar solicitação?', `O chamado ${c.protocolo} será cancelado e não poderá ser reaberto.`, 'Cancelar solicitação', true)) {
+    act(c, eu().id, 'st', 'Cancelado'); salvar(); render(); toast('Solicitação cancelada.');
+  }
+};
+FORMS['resp-aluno'] = f => {
+  const c = chamado(f.dataset.id), txt = f.txt.value.trim(), arq = f.arq.files[0];
+  if (!txt && !arq) { toast('Escreva uma mensagem ou anexe um arquivo.', true); f.txt.focus(); return; }
+  if (arq && arq.size > 10 * 1048576) { toast('O arquivo passa de 10 MB.', true); return; }
+  if (arq) act(c, eu().id, 'anexo', { nome: arq.name, tam: arq.size });
+  if (txt) act(c, eu().id, 'msg', txt);
+  if (c.status === 'Aguardando aluno') act(c, null, 'st', 'Em análise');
+  salvar(); render(); toast('Mensagem enviada à secretaria.');
+};
+
+/* ---------------- minha conta (aluno e servidor) ---------------- */
+V.conta = () => {
+  const u = eu(), aluno = u.papel === 'aluno';
+  return appShell('conta', `
+    ${pageHead('Minha conta', 'Seus dados de acesso e preferências.')}
+    <div class="acc">
+      <form class="card card-b" data-form="conta" novalidate>
+        <div class="head">${avatar(u, 60)}<div><h3 style="margin:0">${esc(u.nome)}</h3><span class="mut small">${esc(papelTxt(u))} · conta criada em ${dia(u.criadoEm)}</span></div></div>
+        <div class="field"><label for="a-nome">Nome completo</label><input class="input" id="a-nome" name="nome" value="${esc(u.nome)}" maxlength="80" autocomplete="name">${fieldErr('nome')}</div>
+        <div class="field"><label for="a-email">E-mail</label><input class="input" id="a-email" name="email" type="email" value="${esc(u.email)}" maxlength="100" autocomplete="email">${fieldErr('email')}</div>
+        <div class="grid2">
+          <div class="field"><label for="a-id">${aluno ? 'Matrícula' : 'SIAPE'}</label><input class="input" id="a-id" value="${esc(aluno ? u.matricula : u.siape)}" disabled><span class="hint">Não pode ser alterado.</span></div>
+          ${aluno ? `<div class="field"><label for="a-curso">Curso</label><select class="input" id="a-curso" name="curso">${CURSOS.map(c => `<option ${c === u.curso ? 'selected' : ''}>${c}</option>`).join('')}</select>${fieldErr('curso')}</div>`
+            : `<div class="field"><label for="a-setor">Setor</label><select class="input" id="a-setor" name="setor">${DEPTOS.map(d => `<option ${d === u.setor ? 'selected' : ''}>${d}</option>`).join('')}</select>${fieldErr('setor')}</div>`}
+        </div>
+        <button class="btn" type="submit">Salvar alterações</button>
+      </form>
+      <div style="display:grid;gap:16px">
+        <form class="card card-b" data-form="senha" novalidate><h3>${ICON.key.replace('<svg', '<svg style="width:18px;height:18px;vertical-align:-3px;margin-right:6px"')}Alterar senha</h3>
+          ${pwField('s-a', 'atual', 'Senha atual', 'current-password')}
+          ${pwField('s-n', 'nova', 'Nova senha', 'new-password')}
+          ${pwField('s-n2', 'nova2', 'Confirmar nova senha', 'new-password')}
+          <button class="btn sec" type="submit">Alterar senha</button></form>
+        <div class="card card-b danger-zone"><h3>${aluno ? 'Excluir minha conta' : 'Dados da demonstração'}</h3>
+          ${aluno ? `<p class="mut small">Seu acesso é removido. Os chamados ficam no histórico da secretaria sem os seus dados pessoais (como prevê a LGPD).</p><button class="btn danger sec" type="button" data-act="excluir-conta">Excluir minha conta</button>`
+            : `<p class="mut small">Apaga todas as contas, chamados e registros guardados neste navegador e volta o sistema ao estado inicial.</p><button class="btn danger sec" type="button" data-act="reset">Apagar todos os dados</button>`}</div>
+      </div>
+    </div>`);
+};
+FORMS.conta = f => {
+  const r = atualizarConta(eu(), Object.fromEntries(new FormData(f)));
+  if (r.erros) { showErrors(f, r.erros); return; }
+  render(); toast('Dados atualizados.');
+};
+FORMS.senha = f => {
+  const r = trocarSenha(eu(), f.atual.value, f.nova.value, f.nova2.value);
+  if (r.erros) { showErrors(f, r.erros); return; }
+  f.reset(); showErrors(f, {}); toast('Senha alterada.');
+};
+ACT['excluir-conta'] = () => {
+  const u = eu();
+  const m = modal('Excluir conta', `<p>Para confirmar, digite a sua senha.</p>${pwField('x-pw', 'senha', 'Senha', 'current-password')}`,
+    `<button class="btn sec" type="button" data-act="modal-close">Voltar</button><button class="btn danger" type="button" id="x-ok">Excluir definitivamente</button>`);
+  $('#x-ok', m).onclick = () => {
+    const pw = $('#x-pw', m);
+    if (u.senha !== hashSenha(pw.value, u.sal)) { showErrors(m, { senha: 'Senha incorreta.' }); return; }
+    registrar(u.id, 'Excluiu a própria conta.');
+    DB.usuarios = DB.usuarios.filter(x => x.id !== u.id);
+    store.set(RECENT_KEY, (store.get(RECENT_KEY) || []).filter(r => r.id !== u.id));
+    salvar(); encerrarSessao(); closeModal(); toast('Conta excluída.'); go('inicio');
+  };
+};

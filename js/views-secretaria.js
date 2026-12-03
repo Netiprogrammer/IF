@@ -1,0 +1,363 @@
+/* =====================================================================
+   SolicitaIF · views-secretaria.js
+   Fila de chamados, detalhe com ações, tipos de solicitação (CRUD),
+   usuários (CRUD), relatórios e exportação CSV.
+   ===================================================================== */
+'use strict';
+
+const FKEY = 'solicitaif:filtros';
+const F0 = { q: '', status: 'ativos', prio: '', depto: '', tipo: '', resp: '', ord: 'prazo' };
+let F = { ...F0, ...(store.get(FKEY) || {}) };
+let sel = null, aba = 'msg';
+const salvarF = () => store.set(FKEY, F);
+
+/* ---------------- fila de chamados ---------------- */
+V.secretaria = () => {
+  const u = eu();
+  const vazio = !DB.chamados.length;
+  return appShell('secretaria', `
+    ${pageHead('Fila de chamados', `${esc(u.setor)} · ${esc(u.nome)}`, `<button class="btn sec" type="button" data-act="csv">${ICON.download}Exportar CSV</button><button class="btn" type="button" data-act="balcao">${ICON.plus}Chamado de balcão</button>`)}
+    ${vazio ? `<div class="card">${emptyBox(ICON.inbox, 'Nenhum chamado ainda', 'Quando um aluno abrir uma solicitação, ela aparece aqui em tempo real. Você também pode registrar um atendimento feito no balcão.', `<button class="btn" type="button" data-act="balcao">${ICON.plus}Registrar chamado de balcão</button>`)}</div>` : `
+    <div class="kpis" id="kpis"></div>
+    <div class="filters" role="search">
+      <label class="search"><span class="sr">Buscar</span>${ICON.search}<input class="input" type="search" id="f-q" placeholder="Protocolo, aluno ou assunto" value="${esc(F.q)}"></label>
+      <select class="input" id="f-status" aria-label="Status"><option value="ativos">Em andamento</option><option value="">Todos os status</option>${STATUS.map(s => `<option>${s}</option>`).join('')}<option value="vencidos">Prazo vencido</option><option value="risco">Prazo em risco</option></select>
+      <select class="input" id="f-prio" aria-label="Prioridade"><option value="">Todas as prioridades</option>${PRIOS.map(p => `<option>${p}</option>`).join('')}</select>
+      <select class="input" id="f-depto" aria-label="Setor"><option value="">Todos os setores</option>${DEPTOS.map(d => `<option>${d}</option>`).join('')}</select>
+      <select class="input" id="f-tipo" aria-label="Tipo"><option value="">Todos os tipos</option>${DB.tipos.map(t => `<option value="${t.id}">${esc(t.nome)}</option>`).join('')}</select>
+      <select class="input" id="f-resp" aria-label="Responsável"><option value="">Qualquer responsável</option><option value="eu">Atribuídos a mim</option><option value="sem">Sem responsável</option>${servidores().map(s => `<option value="${s.id}">${esc(s.nome)}</option>`).join('')}</select>
+    </div>
+    <div class="split">
+      <section class="card" aria-label="Lista de chamados">
+        <div class="qhead"><span id="lcount"></span><span class="row"><label for="f-ord">Ordenar por</label><select class="input" id="f-ord"><option value="prazo">Prazo mais próximo</option><option value="recentes">Mais recentes</option><option value="prio">Prioridade</option><option value="atualizado">Última atualização</option></select><button class="btn ghost sm" type="button" data-act="limpar-f">Limpar filtros</button></span></div>
+        <div class="thead"><span>Chamado</span><span class="c-tipo">Tipo</span><span>Prioridade</span><span>Status</span><span>Prazo</span></div>
+        <div id="rows"></div>
+      </section>
+      <aside class="card dpanel" id="dpanel" aria-label="Detalhes do chamado"></aside>
+    </div>`}`);
+};
+function filtrar() {
+  const q = norm(F.q.trim()), me = eu().id;
+  const l = DB.chamados.filter(c => {
+    const s = sla(c), a = pessoa(c.alunoId), t = tipo(c.tipoId);
+    if (F.status === 'ativos' && FINAL.has(c.status)) return false;
+    if (F.status === 'vencidos' && !s.venc) return false;
+    if (F.status === 'risco' && !s.risco) return false;
+    if (F.status === 'pausados' && !s.pausa) return false;
+    if (F.status === 'triagem' && (c.status !== 'Aberto' || c.responsavelId)) return false;
+    if (STATUS.includes(F.status) && c.status !== F.status) return false;
+    if (F.prio && c.prioridade !== F.prio) return false;
+    if (F.depto && t.depto !== F.depto) return false;
+    if (F.tipo && c.tipoId !== F.tipo) return false;
+    if (F.resp === 'eu' && c.responsavelId !== me) return false;
+    if (F.resp === 'sem' && c.responsavelId) return false;
+    if (F.resp && !['eu', 'sem'].includes(F.resp) && c.responsavelId !== F.resp) return false;
+    if (q && !norm(c.protocolo + ' ' + c.assunto + ' ' + a.nome + ' ' + (a.matricula || '') + ' ' + t.nome).includes(q)) return false;
+    return true;
+  });
+  const pr = c => FINAL.has(c.status) ? Infinity : c.pausaDesde ? 9e15 : prazoEf(c);
+  const ord = {
+    prazo: (a, b) => (pr(a) - pr(b)) || b.criadoEm - a.criadoEm,
+    recentes: (a, b) => b.criadoEm - a.criadoEm,
+    prio: (a, b) => PRIOS.indexOf(b.prioridade) - PRIOS.indexOf(a.prioridade) || (pr(a) - pr(b)) || 0,
+    atualizado: (a, b) => b.atualizadoEm - a.atualizadoEm
+  };
+  return l.sort(ord[F.ord] || ord.prazo);
+}
+function kpisSec() {
+  const k = indicadores();
+  const triagem = k.abertos.filter(c => !c.responsavelId).length;
+  return [
+    ['ativos', 'Em andamento', k.ativos.length, '', 'info'],
+    ['triagem', 'Aguardando triagem', triagem, 'sem responsável', ''],
+    ['vencidos', 'Prazo vencido', k.vencidos.length, '', 'bad'],
+    ['risco', 'Prazo em risco', k.risco.length, 'vence em breve', 'warn'],
+    ['pausados', 'Aguardando aluno', k.aguardando.length, 'prazo pausado', 'info'],
+    ['', 'Cumprimento do SLA', k.pctSla === null ? '—' : k.pctSla + '%', k.resolvidos ? `${k.noPrazo} de ${k.resolvidos} no prazo` : 'nenhum resolvido ainda', 'ok']
+  ].map(([f, l, v, s, cls]) => `<button class="kpi ${cls}" type="button" data-act="kpi" data-v="${f}" aria-pressed="${F.status === f && f !== ''}"><span class="k-l"><i></i>${l}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</button>`).join('');
+}
+function refreshSec() {
+  if (!$('#rows')) return;
+  $('#kpis').innerHTML = kpisSec();
+  for (const k of ['status', 'prio', 'depto', 'tipo', 'resp', 'ord']) { const el = $('#f-' + k); el.value = F[k]; if (el.value !== F[k]) el.value = ''; }
+  const l = filtrar();
+  $('#lcount').textContent = `${l.length} chamado${l.length === 1 ? '' : 's'}`;
+  $('#rows').innerHTML = l.length ? l.map(c => {
+    const a = pessoa(c.alunoId), t = tipo(c.tipoId), r = c.responsavelId && usuario(c.responsavelId);
+    return `<button type="button" class="trow" data-act="sel" data-id="${c.id}" aria-current="${sel === c.id}">
+      <span class="a"><span class="proto">${esc(c.protocolo)}</span><strong>${esc(c.assunto)}</strong><span class="sub">${esc(a.nome)} · ${r ? esc(first(r.nome)) : 'sem responsável'}</span></span>
+      <span class="a c-tipo"><span class="sub" style="color:var(--ink-2)">${esc(t.nome)}</span><span class="sub">${esc(t.depto)}</span></span>
+      <span class="c-prio">${prioTxt(c.prioridade)}</span><span class="c-st">${stBadge(c.status)}</span><span class="c-sla">${slaChip(c)}</span></button>`;
+  }).join('') : emptyBox(ICON.search, 'Nenhum chamado com esses filtros', 'Ajuste os filtros ou limpe todos para ver a fila completa.', `<button class="btn sec" type="button" data-act="limpar-f">Limpar filtros</button>`);
+  refreshDetail();
+}
+function refreshDetail() {
+  const p = $('#dpanel'); if (!p) return;
+  const c = sel && chamado(sel);
+  const keep = p.dataset.sel === (sel || '') ? p.scrollTop : 0;
+  p.dataset.sel = sel || '';
+  if (!c) {
+    p.classList.remove('open'); syncLock();
+    p.innerHTML = `<div class="placeholder">${emptyBox(ICON.list, 'Selecione um chamado', 'Clique em um chamado da lista para ver os detalhes, responder e mudar o status.')}</div>`;
+    return;
+  }
+  const a = pessoa(c.alunoId), t = tipo(c.tipoId), me = eu();
+  p.innerHTML = `<div class="back-row"><button class="btn ghost sm" type="button" data-act="unsel">${ICON.back}Voltar à fila</button></div>
+  <div class="sb"><div class="row" style="justify-content:space-between"><span class="proto">${esc(c.protocolo)}</span>${slaChip(c)}</div>
+    <h2>${esc(c.assunto)}</h2>
+    <div class="row" style="gap:8px">${stBadge(c.status)}${prioTxt(c.prioridade)}<span class="tagx">${esc(t.nome)}</span></div></div>
+  <div class="sb"><dl class="facts grid2" style="gap:14px 16px">
+    <div><dt>Aluno</dt><dd>${esc(a.nome)}<br><span class="small mut">${esc(a.matricula || '—')} · ${esc(a.curso || '—')}</span></dd></div>
+    <div><dt>Contato</dt><dd class="small">${a.email ? esc(a.email) : '<span class="mut">—</span>'}</dd></div>
+    <div><dt>Aberto em</dt><dd>${dt(c.criadoEm)}</dd></div>
+    <div><dt>Prazo (SLA de ${Math.round(t.slaH * PFAT[c.prioridade])} h)</dt><dd>${c.pausaDesde ? 'Pausado desde ' + dt(c.pausaDesde) : dt(prazoEf(c))}</dd></div>
+  </dl>
+  <div style="margin-top:14px">${pbar(c)}</div>
+  <p style="margin:16px 0 0;white-space:pre-wrap;overflow-wrap:anywhere">${esc(c.descricao)}</p>
+  ${c.anexos.length ? `<ul class="files" style="margin-top:12px">${filesHtml(c.anexos)}</ul>` : ''}</div>
+  <div class="sb"><div class="ctrls">
+    <div class="field"><label for="d-st">Status</label><select class="input" id="d-st" data-ch="st">${STATUS.map(s => `<option ${s === c.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+    <div class="field"><label for="d-p">Prioridade</label><select class="input" id="d-p" data-ch="prio">${PRIOS.map(s => `<option ${s === c.prioridade ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+    <div class="field"><label for="d-r">Responsável</label><select class="input" id="d-r" data-ch="atr"><option value="">Ninguém</option>${servidores().filter(s => s.ativo || s.id === c.responsavelId).map(s => `<option value="${s.id}" ${s.id === c.responsavelId ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></div>
+  </div>
+  <div class="row" style="margin-top:12px;gap:8px">
+    ${c.responsavelId !== me.id ? `<button class="btn soft sm" type="button" data-act="assumir">Assumir chamado</button>` : ''}
+    ${c.status !== 'Fechado' && c.status !== 'Cancelado' ? `<button class="btn sec sm" type="button" data-act="fechar">Fechar</button>` : ''}
+    <button class="btn sec sm" type="button" data-act="editar">${ICON.edit}Editar</button>
+    <button class="btn danger sec sm" type="button" data-act="excluir">${ICON.trash}Excluir</button></div></div>
+  <div class="sb"><div class="tabs" role="tablist">
+      <button type="button" role="tab" aria-selected="${aba === 'msg'}" data-act="aba" data-v="msg">Responder ao aluno</button>
+      <button type="button" role="tab" class="nota" aria-selected="${aba === 'nota'}" data-act="aba" data-v="nota">Nota interna</button></div>
+    <form data-form="resp-sec">
+      ${aba === 'msg' ? `<select class="input" id="d-tpl" aria-label="Respostas prontas" style="margin-bottom:8px;min-height:38px;font-size:13.5px"><option value="">Inserir resposta pronta…</option>${RESPOSTAS.map((r, i) => `<option value="${i}">${esc(r)}</option>`).join('')}</select>` : ''}
+      <textarea class="input" name="txt" id="d-txt" maxlength="2000" style="min-height:100px" placeholder="${aba === 'msg' ? 'Mensagem que o aluno vai ver' : 'Visível apenas para a equipe da secretaria'}" aria-label="Texto"></textarea>
+      <div class="row" style="margin-top:10px;gap:8px">
+        <button class="btn sm" type="submit" data-then="">${aba === 'msg' ? ICON.send + 'Enviar' : 'Salvar nota'}</button>
+        ${aba === 'msg' ? `<button class="btn sec sm" type="submit" data-then="Aguardando aluno">Enviar e aguardar aluno</button><button class="btn sec sm" type="submit" data-then="Resolvido">Enviar e resolver</button>` : ''}
+      </div></form></div>
+  <div class="sb"><h3 style="margin-bottom:14px">Histórico e auditoria</h3><ol class="tl">${[...c.eventos].reverse().map(evHtml).join('')}</ol></div>`;
+  p.classList.add('open');
+  p.scrollTop = keep;
+  syncLock();
+}
+ACT.sel = b => {
+  sel = b.dataset.id;
+  $$('.trow').forEach(r => r.setAttribute('aria-current', r.dataset.id === sel));
+  refreshDetail();
+  if (innerWidth <= 1100) $('.back-row button')?.focus();
+};
+ACT.unsel = () => { const id = sel; sel = null; refreshDetail(); $$('.trow').forEach(r => r.setAttribute('aria-current', 'false')); $(`.trow[data-id="${id}"]`)?.focus(); };
+ACT.kpi = b => { F.status = b.dataset.v; salvarF(); refreshSec(); };
+ACT['limpar-f'] = () => { F = { ...F0 }; salvarF(); const q = $('#f-q'); if (q) q.value = ''; refreshSec(); };
+ACT.aba = b => { aba = b.dataset.v; refreshDetail(); $('#d-txt')?.focus(); };
+ACT.assumir = () => { const c = chamado(sel), me = eu().id; act(c, me, 'atr', me); if (c.status === 'Aberto') act(c, me, 'st', 'Em análise'); salvar(); refreshSec(); toast('Chamado atribuído a você.'); };
+ACT.fechar = async () => {
+  const c = chamado(sel);
+  if (await confirmar('Fechar chamado?', `O chamado ${c.protocolo} será encerrado e o aluno verá o status "Fechado".`, 'Fechar chamado')) { act(c, eu().id, 'st', 'Fechado'); salvar(); refreshSec(); toast('Chamado fechado.'); }
+};
+ACT.editar = () => formChamado(chamado(sel));
+ACT.balcao = () => formChamado(null);
+ACT.excluir = async () => {
+  const c = chamado(sel);
+  if (await confirmar('Excluir chamado?', `O chamado ${c.protocolo} e todo o histórico dele serão apagados. Para manter a rastreabilidade, prefira "Fechado" ou "Cancelado".`, 'Excluir definitivamente', true)) {
+    registrar(eu().id, `Excluiu o chamado ${c.protocolo}.`);
+    DB.chamados = DB.chamados.filter(x => x.id !== c.id); sel = null; salvar(); render(); toast('Chamado excluído.');
+  }
+};
+CHANGE.push(el => {
+  const k = el.id && el.id.startsWith('f-') && el.id !== 'f-q' ? el.id.slice(2) : null;
+  if (k && k in F) { F[k] = el.value; salvarF(); refreshSec(); return; }
+  if (el.dataset.ch && sel) {
+    const c = chamado(sel);
+    if (act(c, eu().id, el.dataset.ch, el.value || null)) { salvar(); refreshSec(); toast('Chamado atualizado.'); }
+    return;
+  }
+  if (el.id === 'd-tpl' && el.value !== '') { const t = $('#d-txt'); t.value = (t.value ? t.value + '\n' : '') + RESPOSTAS[+el.value]; el.value = ''; t.focus(); }
+});
+let tq;
+INPUT.push(el => { if (el.id === 'f-q') { clearTimeout(tq); tq = setTimeout(() => { F.q = el.value; salvarF(); refreshSec(); }, 150); } });
+FORMS['resp-sec'] = (f, e) => {
+  const c = chamado(sel), me = eu().id, txt = f.txt.value.trim(), then = e.submitter?.dataset.then;
+  if (!txt) { toast('Escreva o texto antes de enviar.', true); f.txt.focus(); return; }
+  if (aba === 'nota') act(c, me, 'nota', txt);
+  else {
+    if (!c.responsavelId) act(c, me, 'atr', me);
+    act(c, me, 'msg', txt);
+    if (then) act(c, me, 'st', then);
+    else if (c.status === 'Aberto') act(c, me, 'st', 'Em análise');
+  }
+  salvar(); refreshSec(); toast(aba === 'nota' ? 'Nota interna salva.' : 'Resposta enviada ao aluno.');
+};
+
+/* ---------------- chamado de balcão e edição ---------------- */
+function formChamado(c) {
+  const ed = !!c;
+  const lista = alunos().filter(a => a.ativo);
+  if (!ed && !lista.length) {
+    modal('Nenhum aluno cadastrado', `<p style="margin:0">Para registrar um chamado de balcão, o aluno precisa ter uma conta. Peça para ele se cadastrar ou crie a conta em outra aba, pela página <b>Criar conta</b>.</p>`, `<button class="btn" type="button" data-act="modal-close">Entendi</button>`);
+    return;
+  }
+  const m = modal(ed ? 'Editar chamado ' + c.protocolo : 'Registrar chamado de balcão', `
+    <form id="fc" novalidate>
+      ${ed ? '' : `<div class="field"><label for="fc-a">Aluno</label><select class="input" id="fc-a" name="alunoId">${lista.map(a => `<option value="${a.id}">${esc(a.nome)} — ${esc(a.matricula)}</option>`).join('')}</select></div>`}
+      <div class="field"><label for="fc-t">Tipo de solicitação</label><select class="input" id="fc-t" name="tipoId">${DB.tipos.filter(t => t.ativo || (ed && t.id === c.tipoId)).map(t => `<option value="${t.id}" ${ed && t.id === c.tipoId ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select></div>
+      ${ed ? '' : `<div class="field"><label for="fc-p">Prioridade</label><select class="input" id="fc-p" name="prioridade">${PRIOS.map(p => `<option ${p === 'Normal' ? 'selected' : ''}>${p}</option>`).join('')}</select></div>`}
+      <div class="field"><label for="fc-s">Assunto</label><input class="input" id="fc-s" name="assunto" maxlength="90" value="${ed ? esc(c.assunto) : ''}">${fieldErr('assunto')}</div>
+      <div class="field"><label for="fc-d">Descrição</label><textarea class="input" id="fc-d" name="descricao" maxlength="1500">${ed ? esc(c.descricao) : ''}</textarea>${fieldErr('descricao')}</div>
+    </form>`,
+    `<button class="btn sec" type="button" data-act="modal-close">Cancelar</button><button class="btn" type="submit" form="fc">${ed ? 'Salvar alterações' : 'Registrar chamado'}</button>`);
+  $('#fc', m).onsubmit = e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.target));
+    const erros = {};
+    if ((d.assunto || '').trim().length < 5) erros.assunto = 'Mínimo de 5 caracteres.';
+    if ((d.descricao || '').trim().length < 15) erros.descricao = 'Mínimo de 15 caracteres.';
+    if (Object.keys(erros).length) { showErrors(e.target, erros); return; }
+    const me = eu().id;
+    if (ed) { act(c, me, 'edit', { tipoId: d.tipoId, assunto: d.assunto.trim(), descricao: d.descricao.trim() }); toast('Chamado atualizado.'); }
+    else {
+      const n = novoChamado(d, me); act(n, me, 'atr', me); act(n, me, 'st', 'Em análise');
+      sel = n.id; F = { ...F0 }; salvarF(); toast(`Chamado ${n.protocolo} registrado.`);
+    }
+    salvar(); closeModal(); render();
+  };
+}
+
+/* ---------------- tipos de solicitação ---------------- */
+V.tipos = () => appShell('tipos', `
+  ${pageHead('Tipos de solicitação e SLA', 'Cada tipo define o setor, os documentos pedidos e o prazo de resposta. A prioridade ajusta o prazo: Baixa ×1,5 · Normal ×1 · Alta ×0,75 · Urgente ×0,5.', `<button class="btn" type="button" data-act="tipo-novo">${ICON.plus}Novo tipo</button>`)}
+  <div class="card"><table class="tbl stack"><thead><tr><th>Tipo</th><th>Setor</th><th class="num">Prazo</th><th class="num">Chamados</th><th>Situação</th><th></th></tr></thead><tbody>
+  ${DB.tipos.map(t => {
+    const n = DB.chamados.filter(c => c.tipoId === t.id).length;
+    return `<tr><td class="first"><b>${esc(t.nome)}</b><br><span class="small mut">${esc(t.docs)}</span></td><td data-l="Setor">${esc(t.depto)}</td><td data-l="Prazo" class="num nowrap">${slaTxt(t.slaH)}</td><td data-l="Chamados" class="num">${n}</td>
+      <td data-l="Situação">${t.ativo ? '<span class="tagx on">Ativo</span>' : '<span class="tagx off">Inativo</span>'}</td>
+      <td data-l="Ações"><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn sec sm" type="button" data-act="tipo-edit" data-id="${t.id}">Editar</button><button class="btn danger sec sm" type="button" data-act="tipo-del" data-id="${t.id}" aria-label="Excluir ${esc(t.nome)}">${ICON.trash}</button></div></td></tr>`;
+  }).join('')}</tbody></table></div>`);
+function formTipo(t) {
+  const ed = !!t;
+  const m = modal(ed ? 'Editar tipo' : 'Novo tipo de solicitação', `<form id="ft" novalidate>
+    <div class="field"><label for="ft-n">Nome</label><input class="input" id="ft-n" name="nome" maxlength="70" value="${ed ? esc(t.nome) : ''}">${fieldErr('nome')}</div>
+    <div class="grid2">
+      <div class="field"><label for="ft-d">Setor responsável</label><select class="input" id="ft-d" name="depto">${DEPTOS.map(d => `<option ${ed && d === t.depto ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
+      <div class="field"><label for="ft-s">Prazo (horas)</label><input class="input" id="ft-s" name="slaH" type="number" min="1" max="2160" inputmode="numeric" value="${ed ? t.slaH : 72}">${fieldErr('slaH')}</div>
+    </div>
+    <div class="field"><label for="ft-o">Documentos e orientações ao aluno</label><textarea class="input" id="ft-o" name="docs" maxlength="300" style="min-height:84px">${ed ? esc(t.docs) : ''}</textarea></div>
+    <label class="check"><input type="checkbox" name="ativo" ${!ed || t.ativo ? 'checked' : ''}> Disponível no portal do aluno</label></form>`,
+    `<button class="btn sec" type="button" data-act="modal-close">Cancelar</button><button class="btn" type="submit" form="ft">${ed ? 'Salvar' : 'Criar tipo'}</button>`);
+  $('#ft', m).onsubmit = e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.target)), sl = Math.round(+d.slaH), erros = {};
+    if ((d.nome || '').trim().length < 3) erros.nome = 'Mínimo de 3 caracteres.';
+    else if (DB.tipos.some(x => x !== t && norm(x.nome) === norm(d.nome.trim()))) erros.nome = 'Já existe um tipo com esse nome.';
+    if (!(sl >= 1 && sl <= 2160)) erros.slaH = 'Entre 1 e 2160 horas.';
+    if (Object.keys(erros).length) { showErrors(e.target, erros); return; }
+    const v = { nome: d.nome.trim(), depto: d.depto, slaH: sl, docs: (d.docs || '').trim() || 'Sem documentos obrigatórios.', ativo: !!d.ativo };
+    if (ed) { Object.assign(t, v); DB.chamados.filter(c => c.tipoId === t.id && !FINAL.has(c.status)).forEach(c => { c.prazo = calcPrazo(c); }); }
+    else DB.tipos.push({ id: uid('t'), ...v });
+    registrar(eu().id, `${ed ? 'Editou' : 'Criou'} o tipo "${v.nome}".`);
+    salvar(); closeModal(); render(); toast(ed ? 'Tipo atualizado. Prazos em andamento recalculados.' : 'Tipo criado.');
+  };
+}
+ACT['tipo-novo'] = () => formTipo(null);
+ACT['tipo-edit'] = b => formTipo(DB.tipos.find(t => t.id === b.dataset.id));
+ACT['tipo-del'] = async b => {
+  const t = DB.tipos.find(x => x.id === b.dataset.id), n = DB.chamados.filter(x => x.tipoId === t.id).length;
+  if (n) {
+    if (await confirmar('Tipo em uso', `"${t.nome}" está em ${n} chamado(s) e não pode ser excluído sem perder o histórico. Deseja desativá-lo? Ele deixa de aparecer para os alunos.`, 'Desativar tipo')) {
+      t.ativo = false; registrar(eu().id, `Desativou o tipo "${t.nome}".`); salvar(); render(); toast('Tipo desativado.');
+    }
+  } else if (await confirmar('Excluir tipo?', `"${t.nome}" será removido do catálogo.`, 'Excluir', true)) {
+    DB.tipos = DB.tipos.filter(x => x !== t); registrar(eu().id, `Excluiu o tipo "${t.nome}".`); salvar(); render(); toast('Tipo excluído.');
+  }
+};
+
+/* ---------------- usuários ---------------- */
+let abaU = 'aluno', qU = '';
+V.usuarios = () => {
+  const n = p => DB.usuarios.filter(u => u.papel === p).length;
+  return appShell('usuarios', `
+    ${pageHead('Usuários', 'Contas criadas neste navegador. Você pode desativar acessos e redefinir senhas.')}
+    <div class="toolbar"><div class="seg" role="group" aria-label="Perfil">
+      <button type="button" data-act="aba-u" data-v="aluno" aria-pressed="${abaU === 'aluno'}">${ICON.student}Alunos <span class="tagx">${n('aluno')}</span></button>
+      <button type="button" data-act="aba-u" data-v="servidor" aria-pressed="${abaU === 'servidor'}">${ICON.desk}Servidores <span class="tagx">${n('servidor')}</span></button></div>
+      <label class="search"><span class="sr">Buscar</span>${ICON.search}<input class="input" type="search" id="qu" placeholder="Nome, e-mail ou matrícula" value="${esc(qU)}"></label></div>
+    <div class="card" id="ulist">${listaUsuarios()}</div>`);
+};
+function listaUsuarios() {
+  const q = norm(qU.trim()), me = eu().id, al = abaU === 'aluno';
+  const l = DB.usuarios.filter(u => u.papel === abaU && (!q || norm(u.nome + ' ' + u.email + ' ' + (u.matricula || u.siape)).includes(q)));
+  if (!l.length) return emptyBox(al ? ICON.student : ICON.desk, q ? 'Ninguém encontrado' : `Nenhum ${al ? 'aluno' : 'servidor'} cadastrado`, q ? 'Tente outro termo de busca.' : `As contas aparecem aqui assim que forem criadas na página ${al ? 'de cadastro de aluno' : 'de cadastro de servidor'}.`);
+  return `<table class="tbl stack"><thead><tr><th>Nome</th><th>${al ? 'Matrícula' : 'SIAPE'}</th><th>${al ? 'Curso' : 'Setor'}</th><th class="num">Chamados</th><th>Criada em</th><th>Situação</th><th></th></tr></thead><tbody>
+  ${l.map(u => {
+    const nc = DB.chamados.filter(c => al ? c.alunoId === u.id : c.responsavelId === u.id).length;
+    return `<tr><td class="first"><div class="person">${avatar(u, 34)}<span><b>${esc(u.nome)}${u.id === me ? ' <span class="tagx">você</span>' : ''}</b><small>${esc(u.email)}</small></span></div></td>
+      <td data-l="${al ? 'Matrícula' : 'SIAPE'}" class="proto" style="color:var(--ink-2)">${esc(al ? u.matricula : u.siape)}</td><td data-l="${al ? 'Curso' : 'Setor'}">${esc(al ? u.curso : u.setor)}</td>
+      <td data-l="Chamados" class="num">${nc}</td><td data-l="Criada em" class="nowrap">${dia(u.criadoEm)}</td>
+      <td data-l="Situação">${u.ativo ? '<span class="tagx on">Ativa</span>' : '<span class="tagx off">Desativada</span>'}</td>
+      <td data-l="Ações">${u.id === me ? '<span class="small mut">—</span>' : `<div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn sec sm" type="button" data-act="u-ativo" data-id="${u.id}">${u.ativo ? 'Desativar' : 'Reativar'}</button><button class="btn sec sm" type="button" data-act="u-senha" data-id="${u.id}" aria-label="Redefinir senha" title="Redefinir senha">${ICON.key}</button></div>`}</td></tr>`;
+  }).join('')}</tbody></table>`;
+}
+ACT['aba-u'] = b => { abaU = b.dataset.v; render(); };
+INPUT.push(el => { if (el.id === 'qu') { qU = el.value; $('#ulist').innerHTML = listaUsuarios(); } });
+ACT['u-ativo'] = async b => {
+  const u = usuario(b.dataset.id);
+  if (u.ativo && !await confirmar('Desativar conta?', `${u.nome} não conseguirá mais entrar no sistema. O histórico é mantido e a conta pode ser reativada depois.`, 'Desativar', true)) return;
+  u.ativo = !u.ativo; registrar(eu().id, `${u.ativo ? 'Reativou' : 'Desativou'} a conta de ${u.nome}.`); salvar();
+  $('#ulist').innerHTML = listaUsuarios(); toast(u.ativo ? 'Conta reativada.' : 'Conta desativada.');
+};
+ACT['u-senha'] = async b => {
+  const u = usuario(b.dataset.id);
+  if (!await confirmar('Redefinir senha?', `Uma senha temporária será gerada para ${u.nome}. A senha atual deixa de funcionar.`, 'Gerar senha temporária')) return;
+  const tmp = 'IF' + Math.random().toString(36).slice(2, 6) + Math.floor(1000 + Math.random() * 9000);
+  u.sal = uid('s'); u.senha = hashSenha(tmp, u.sal);
+  registrar(eu().id, `Redefiniu a senha de ${u.nome}.`); salvar();
+  modal('Senha temporária', `<p>Entregue esta senha para <b>${esc(u.nome)}</b>. Ela é exibida só agora; peça para trocar em "Minha conta".</p><p class="proto" style="font-size:22px;color:var(--ink);padding:14px;border:1px dashed var(--line-2);border-radius:10px;text-align:center;user-select:all">${tmp}</p>`, `<button class="btn" type="button" data-act="modal-close">Pronto</button>`);
+};
+
+/* ---------------- relatórios ---------------- */
+V.relatorios = () => {
+  const k = indicadores(), all = DB.chamados;
+  const bars = (rows, max) => `<div class="bars">${rows.map(([l, v, c]) => `<div class="bar"><span>${esc(l)}</span><span class="tr"><span class="fl ${c || ''}" style="width:${max ? v / max * 100 : 0}%"></span></span><span class="v">${v}${c === 'pct' ? '%' : ''}</span></div>`).join('')}</div>`;
+  const stCor = { 'Aberto': 'info', 'Em análise': 'teal', 'Aguardando aluno': 'warn', 'Resolvido': '', 'Fechado': 'gray', 'Cancelado': 'gray' };
+  const porSt = STATUS.map(s => [s, all.filter(c => c.status === s).length, stCor[s]]);
+  const porDep = DEPTOS.map(d => [d, all.filter(c => tipo(c.tipoId).depto === d).length]);
+  const fin = all.filter(c => c.resolvidoEm);
+  const slaDep = DEPTOS.map(d => { const f = fin.filter(c => tipo(c.tipoId).depto === d); return f.length ? [d, Math.round(f.filter(c => c.resolvidoEm <= c.prazo).length / f.length * 100)] : null; }).filter(Boolean);
+  const notas = [5, 4, 3, 2, 1].map(n => [`${n} ${n === 1 ? 'estrela' : 'estrelas'}`, all.filter(c => c.avaliacao === n).length]);
+  const trilha = [...all.flatMap(c => c.eventos.map(e => ({ em: e.em, quem: e.autor, txt: e.k === 'msg' ? 'Enviou mensagem.' : e.k === 'nota' ? 'Registrou nota interna.' : e.txt, proto: c.protocolo }))),
+    ...DB.logs.map(l => ({ em: l.em, quem: l.autor, txt: l.acao }))].sort((a, b) => b.em - a.em).slice(0, 40);
+  const sem = '<p class="mut small" style="margin:0">Sem dados ainda.</p>';
+  return appShell('relatorios', `
+    ${pageHead('Relatórios', `Situação de ${all.length} chamado${all.length === 1 ? '' : 's'} registrados neste navegador.`, `<button class="btn sec" type="button" data-act="csv">${ICON.download}Exportar CSV</button>`)}
+    <div class="kpis">
+      <div class="kpi info"><span class="k-l"><i></i>Chamados</span><b>${k.total}</b><small>${k.ativos.length} em andamento</small></div>
+      <div class="kpi ok"><span class="k-l"><i></i>Resolvidos no prazo</span><b>${k.pctSla === null ? '—' : k.pctSla + '%'}</b><small>${k.noPrazo} de ${k.resolvidos}</small></div>
+      <div class="kpi"><span class="k-l"><i></i>Tempo médio de resolução</span><b>${k.tempoMedio === null ? '—' : dur(k.tempoMedio)}</b><small>sem contar pausas</small></div>
+      <div class="kpi warn"><span class="k-l"><i></i>Satisfação média</span><b>${k.media === null ? '—' : k.media.toFixed(1).replace('.', ',')}</b><small>${k.nAval} avaliaç${k.nAval === 1 ? 'ão' : 'ões'}</small></div>
+      <div class="kpi bad"><span class="k-l"><i></i>Prazo vencido agora</span><b>${k.vencidos.length}</b><small>${k.risco.length} em risco</small></div>
+    </div>
+    <div class="rep">
+      <section class="card card-b"><h3>Chamados por status</h3>${all.length ? bars(porSt, Math.max(...porSt.map(r => r[1]))) : sem}</section>
+      <section class="card card-b"><h3>Chamados por setor</h3>${all.length ? bars(porDep, Math.max(...porDep.map(r => r[1]))) : sem}</section>
+      <section class="card card-b"><h3>Cumprimento do SLA por setor</h3>${slaDep.length ? bars(slaDep.map(([d, v]) => [d, v, v < 70 ? 'bad' : v < 90 ? 'warn' : '']), 100).replace(/<span class="v">(\d+)<\/span>/g, '<span class="v">$1%</span>') : sem}</section>
+      <section class="card card-b"><h3>Avaliações dos alunos</h3>${k.nAval ? bars(notas, Math.max(...notas.map(r => r[1]))) : sem}</section>
+      <section class="card card-b wide"><h3>Trilha de auditoria</h3><p class="mut small">Últimas 40 ações no sistema, incluindo acessos, notas internas e alterações de cadastro. Os registros não podem ser editados.</p>
+        ${trilha.length ? `<ul class="audit">${trilha.map(t => `<li><span class="mut nowrap">${dt(t.em)}</span><span><b>${esc(t.quem)}</b> — ${esc(t.txt)}${t.proto ? ` <span class="proto">${esc(t.proto)}</span>` : ''}</span></li>`).join('')}</ul>` : sem}</section>
+    </div>`);
+};
+
+/* ---------------- exportação CSV ---------------- */
+ACT.csv = () => {
+  const lista = $('#rows') ? filtrar() : DB.chamados;
+  const cel = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const linhas = [['Protocolo', 'Aluno', 'Matrícula', 'Tipo', 'Setor', 'Prioridade', 'Status', 'Responsável', 'Aberto em', 'Prazo', 'Concluído em', 'Situação do prazo', 'Avaliação'].map(cel).join(';')]
+    .concat(lista.map(c => { const a = pessoa(c.alunoId), t = tipo(c.tipoId); return [c.protocolo, a.nome, a.matricula, t.nome, t.depto, c.prioridade, c.status, c.responsavelId ? pessoa(c.responsavelId).nome : '', dt(c.criadoEm), dt(prazoEf(c)), c.resolvidoEm ? dt(c.resolvidoEm) : '', sla(c).txt, c.avaliacao || ''].map(cel).join(';'); }));
+  const txt = linhas.join('\n');
+  const m = modal('Exportar chamados (CSV)', `<p>${lista.length} chamado${lista.length === 1 ? '' : 's'}${$('#rows') ? ' com os filtros atuais' : ''}. Separado por ponto e vírgula, abre direto no Excel.</p><textarea class="input" readonly style="min-height:160px;font-family:var(--mono);font-size:12.5px">${esc(txt)}</textarea>`,
+    `<button class="btn sec" type="button" id="csv-copy">Copiar</button><button class="btn" type="button" id="csv-dl">${ICON.download}Baixar arquivo</button>`);
+  $('#csv-copy', m).onclick = async () => { try { await navigator.clipboard.writeText(txt); toast('CSV copiado.'); } catch { $('textarea', m).select(); toast('Texto selecionado: use Ctrl+C.', true); } };
+  $('#csv-dl', m).onclick = () => {
+    try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + txt], { type: 'text/csv;charset=utf-8' })); a.download = 'chamados-solicitaif.csv'; document.body.append(a); a.click(); a.remove(); toast('Download iniciado.'); }
+    catch { toast('Este ambiente bloqueia downloads: use Copiar.', true); }
+  };
+};
