@@ -37,6 +37,34 @@ const TIPOS_PADRAO = [
   ['Acesso a sistemas e e-mail institucional', 'Tecnologia da Informação', 24, 'Descreva a mensagem de erro que aparece.']
 ];
 
+/* Parâmetros das regras de negócio, num só lugar (documentados em docs/requisitos.md). */
+const REGRAS = Object.freeze({
+  RISCO_FRACAO: 0.25,      // RN05: "em risco" quando resta menos de 25% do prazo…
+  RISCO_MIN_H: 8,          // …ou menos de 8 horas
+  AUTO_FECHAR_DIAS: 7,     // RN08: resolvido sem confirmação do aluno fecha sozinho em 7 dias
+  MAX_ANEXOS: 5,           // RN10: até 5 anexos por envio…
+  MAX_ANEXO_MB: 10,        // …de até 10 MB cada
+  MAX_TENTATIVAS: 5,       // RNF: bloqueio de login após 5 erros…
+  BLOQUEIO_S: 30           // …por 30 segundos
+});
+
+/* Máquina de estados do chamado (RN03). Fechado e Cancelado são estados finais.
+   O aluno só cancela antes da triagem, confirma ou reabre um chamado resolvido. */
+const TRANSICOES = Object.freeze({
+  'Aberto': ['Em análise', 'Aguardando aluno', 'Resolvido', 'Cancelado'],
+  'Em análise': ['Aguardando aluno', 'Resolvido', 'Cancelado'],
+  'Aguardando aluno': ['Em análise', 'Resolvido', 'Cancelado'],
+  'Resolvido': ['Fechado', 'Em análise'],
+  'Fechado': [],
+  'Cancelado': []
+});
+const TRANSICOES_ALUNO = Object.freeze({ 'Aberto': ['Cancelado'], 'Aguardando aluno': ['Em análise'], 'Resolvido': ['Fechado', 'Em análise'] });
+/** Diz se o status pode mudar de `de` para `para` (papel: 'servidor' | 'aluno' | 'sistema'). */
+function podeTransitar(de, para, papel = 'servidor') {
+  const mapa = papel === 'aluno' ? TRANSICOES_ALUNO : TRANSICOES;
+  return (mapa[de] || []).includes(para);
+}
+
 let DB;
 
 function novoBanco() {
@@ -48,10 +76,26 @@ function novoBanco() {
     logs: []
   };
 }
+/** Carrega o banco do navegador, descarta formatos antigos e aplica rotinas automáticas. */
 function carregar() {
   const d = store.get(DB_KEY);
-  DB = d && d.v === 3 && Array.isArray(d.usuarios) ? d : novoBanco();
-  if (!d) salvar();
+  const valido = d && d.v === 3 && ['usuarios', 'tipos', 'chamados', 'logs'].every(k => Array.isArray(d[k]));
+  DB = valido ? d : novoBanco();
+  ['solicitaif:v1', 'solicitaif:v2', 'solicitaif:rascunho'].forEach(k => store.del(k));   // versões antigas do protótipo
+  if (!valido || fecharVencidos()) salvar();
+}
+/** RN08: chamados resolvidos há mais de 7 dias sem resposta do aluno são fechados pelo sistema. */
+function fecharVencidos() {
+  const limite = Date.now() - REGRAS.AUTO_FECHAR_DIAS * 24 * H;
+  let n = 0;
+  for (const c of DB.chamados) {
+    if (c.status === 'Resolvido' && c.resolvidoEm && c.resolvidoEm < limite) {
+      act(c, null, 'st', 'Fechado');
+      log(c, null, 'auto', `Fechado automaticamente após ${REGRAS.AUTO_FECHAR_DIAS} dias sem confirmação do aluno.`);
+      n++;
+    }
+  }
+  return n;
 }
 function salvar() {
   if (!store.set(DB_KEY, DB)) toast('Não foi possível salvar no navegador (modo privado?). Os dados valem só até fechar a aba.', true);
@@ -82,7 +126,7 @@ function sla(c) {
   if (c.pausaDesde) return { k: 'pause', txt: 'SLA pausado', pausa: 1 };
   const left = c.prazo - Date.now(), total = c.prazo - c.criadoEm - (c.pausado || 0);
   if (left < 0) return { k: 'bad', txt: 'Vencido há ' + dur(left), venc: 1 };
-  if (left < total * .25 || left < 8 * H) return { k: 'warn', txt: 'Vence em ' + dur(left), risco: 1 };
+  if (left < total * REGRAS.RISCO_FRACAO || left < REGRAS.RISCO_MIN_H * H) return { k: 'warn', txt: 'Vence em ' + dur(left), risco: 1 };
   return { k: 'ok', txt: 'Faltam ' + dur(left) };
 }
 /** Fração do prazo já consumida (0–1), para a barra de progresso. */
@@ -113,12 +157,14 @@ function log(c, autorId, k, txt, interno = false) {
   c.eventos.push({ id: uid('e'), em: Date.now(), autorId: autorId || null, autor: u ? u.nome : 'Sistema', papel: u ? u.papel : 'sistema', k, txt, interno });
   c.atualizadoEm = Date.now();
 }
-/** Único ponto de alteração de um chamado: garante a trilha de auditoria. */
+/** Único ponto de alteração de um chamado: valida a regra e grava a auditoria.
+ *  Devolve true se algo mudou. */
 function act(c, autorId, k, v) {
   const at = Date.now();
   switch (k) {
     case 'st': {
-      if (c.status === v) return false;
+      const papel = autorId ? (usuario(autorId)?.papel || 'servidor') : 'sistema';
+      if (c.status === v || !podeTransitar(c.status, v, papel === 'sistema' ? 'servidor' : papel)) return false;
       const de = c.status; c.status = v;
       if (de === 'Aguardando aluno' && c.pausaDesde) { const d = at - c.pausaDesde; c.pausado += d; c.prazo += d; c.pausaDesde = null; }
       if (v === 'Aguardando aluno') c.pausaDesde = at;

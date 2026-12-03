@@ -78,7 +78,7 @@ function cadastrar(d) {
   for (const k in erros) if (!erros[k]) delete erros[k];
   if (Object.keys(erros).length) return { erros };
 
-  const sal = uid('s');
+  const sal = aleatorio(16);
   const u = {
     id: uid('u'), papel: d.papel, nome: d.nome.trim().replace(/\s+/g, ' '), email: d.email.trim().toLowerCase(),
     sal, senha: hashSenha(d.senha, sal), criadoEm: Date.now(), ativo: true
@@ -92,13 +92,13 @@ function cadastrar(d) {
 }
 
 /* ---------- login ---------- */
-let falhas = 0, bloqueioAte = 0;
+let falhas = 0, bloqueioAte = 0;   // por aba; ver REGRAS.MAX_TENTATIVAS
 function entrar(ident, senha, lembrar) {
   if (Date.now() < bloqueioAte) return { erro: `Muitas tentativas. Aguarde ${Math.ceil((bloqueioAte - Date.now()) / 1000)} s.` };
   const id = ident.trim().toLowerCase();
   const u = DB.usuarios.find(x => x.email === id || (x.papel === 'aluno' && x.matricula === id) || (x.papel === 'servidor' && x.siape === id));
   if (!u || u.senha !== hashSenha(senha, u.sal)) {
-    if (++falhas >= 5) { bloqueioAte = Date.now() + 30e3; falhas = 0; }
+    if (++falhas >= REGRAS.MAX_TENTATIVAS) { bloqueioAte = Date.now() + REGRAS.BLOQUEIO_S * 1e3; falhas = 0; }
     return { erro: 'E-mail, matrícula ou senha incorretos.' };
   }
   if (!u.ativo) return { erro: 'Esta conta foi desativada pela secretaria.' };
@@ -107,6 +107,13 @@ function entrar(ident, senha, lembrar) {
   registrar(u.id, 'Entrou no sistema.');
   salvar();
   return { u };
+}
+
+/** Gera uma senha temporária (o usuário é obrigado a trocá-la no próximo acesso). */
+function senhaTemporaria(u) {
+  const tmp = 'IF-' + aleatorio(3).toUpperCase() + '-' + (1000 + parseInt(aleatorio(2), 16) % 9000);
+  u.sal = aleatorio(16); u.senha = hashSenha(tmp, u.sal); u.senhaTemp = true;
+  return tmp;
 }
 
 /* ---------- conta ---------- */
@@ -134,7 +141,7 @@ function trocarSenha(u, atual, nova, nova2) {
   erros.nova2 = nova === nova2 ? '' : 'As senhas não conferem.';
   for (const k in erros) if (!erros[k]) delete erros[k];
   if (Object.keys(erros).length) return { erros };
-  u.sal = uid('s'); u.senha = hashSenha(nova, u.sal);
+  u.sal = aleatorio(16); u.senha = hashSenha(nova, u.sal); delete u.senhaTemp;
   registrar(u.id, 'Alterou a senha.');
   salvar();
   return { ok: 1 };

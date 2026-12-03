@@ -23,7 +23,7 @@ V.secretaria = () => {
       <label class="search"><span class="sr">Buscar</span>${ICON.search}<input class="input" type="search" id="f-q" placeholder="Protocolo, aluno ou assunto" value="${esc(F.q)}"></label>
       <select class="input" id="f-status" aria-label="Status"><option value="ativos">Em andamento</option><option value="">Todos os status</option>${STATUS.map(s => `<option>${s}</option>`).join('')}<option value="vencidos">Prazo vencido</option><option value="risco">Prazo em risco</option></select>
       <select class="input" id="f-prio" aria-label="Prioridade"><option value="">Todas as prioridades</option>${PRIOS.map(p => `<option>${p}</option>`).join('')}</select>
-      <select class="input" id="f-depto" aria-label="Setor"><option value="">Todos os setores</option>${DEPTOS.map(d => `<option>${d}</option>`).join('')}</select>
+      <select class="input" id="f-depto" aria-label="Setor"><option value="">Todos os setores</option><option value="meu">Meu setor (${esc(u.setor)})</option>${DEPTOS.map(d => `<option>${d}</option>`).join('')}</select>
       <select class="input" id="f-tipo" aria-label="Tipo"><option value="">Todos os tipos</option>${DB.tipos.map(t => `<option value="${t.id}">${esc(t.nome)}</option>`).join('')}</select>
       <select class="input" id="f-resp" aria-label="Responsável"><option value="">Qualquer responsável</option><option value="eu">Atribuídos a mim</option><option value="sem">Sem responsável</option>${servidores().map(s => `<option value="${s.id}">${esc(s.nome)}</option>`).join('')}</select>
     </div>
@@ -47,7 +47,7 @@ function filtrar() {
     if (F.status === 'triagem' && (c.status !== 'Aberto' || c.responsavelId)) return false;
     if (STATUS.includes(F.status) && c.status !== F.status) return false;
     if (F.prio && c.prioridade !== F.prio) return false;
-    if (F.depto && t.depto !== F.depto) return false;
+    if (F.depto && t.depto !== (F.depto === 'meu' ? eu().setor : F.depto)) return false;
     if (F.tipo && c.tipoId !== F.tipo) return false;
     if (F.resp === 'eu' && c.responsavelId !== me) return false;
     if (F.resp === 'sem' && c.responsavelId) return false;
@@ -102,6 +102,8 @@ function refreshDetail() {
     return;
   }
   const a = pessoa(c.alunoId), t = tipo(c.tipoId), me = eu();
+  const encerrado = c.status === 'Fechado' || c.status === 'Cancelado';
+  if (encerrado) aba = 'nota';
   p.innerHTML = `<div class="back-row"><button class="btn ghost sm" type="button" data-act="unsel">${ICON.back}Voltar à fila</button></div>
   <div class="sb"><div class="row" style="justify-content:space-between"><span class="proto">${esc(c.protocolo)}</span>${slaChip(c)}</div>
     <h2>${esc(c.assunto)}</h2>
@@ -116,24 +118,25 @@ function refreshDetail() {
   <p style="margin:16px 0 0;white-space:pre-wrap;overflow-wrap:anywhere">${esc(c.descricao)}</p>
   ${c.anexos.length ? `<ul class="files" style="margin-top:12px">${filesHtml(c.anexos)}</ul>` : ''}</div>
   <div class="sb"><div class="ctrls">
-    <div class="field"><label for="d-st">Status</label><select class="input" id="d-st" data-ch="st">${STATUS.map(s => `<option ${s === c.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+    <div class="field"><label for="d-st">Status</label><select class="input" id="d-st" data-ch="st" ${TRANSICOES[c.status].length ? '' : 'disabled'}>${[c.status, ...TRANSICOES[c.status]].map(s => `<option ${s === c.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
     <div class="field"><label for="d-p">Prioridade</label><select class="input" id="d-p" data-ch="prio">${PRIOS.map(s => `<option ${s === c.prioridade ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
     <div class="field"><label for="d-r">Responsável</label><select class="input" id="d-r" data-ch="atr"><option value="">Ninguém</option>${servidores().filter(s => s.ativo || s.id === c.responsavelId).map(s => `<option value="${s.id}" ${s.id === c.responsavelId ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></div>
   </div>
   <div class="row" style="margin-top:12px;gap:8px">
     ${c.responsavelId !== me.id ? `<button class="btn soft sm" type="button" data-act="assumir">Assumir chamado</button>` : ''}
-    ${c.status !== 'Fechado' && c.status !== 'Cancelado' ? `<button class="btn sec sm" type="button" data-act="fechar">Fechar</button>` : ''}
+    ${c.status === 'Resolvido' ? `<button class="btn sec sm" type="button" data-act="fechar">Fechar chamado</button>` : ''}
     <button class="btn sec sm" type="button" data-act="editar">${ICON.edit}Editar</button>
     <button class="btn danger sec sm" type="button" data-act="excluir">${ICON.trash}Excluir</button></div></div>
+  ${encerrado ? `<div class="sb"><div class="note info" style="margin:0">${ICON.info}<p>Chamado <b>${esc(c.status.toLowerCase())}</b>: é um estado final. Só é possível registrar notas internas.</p></div></div>` : ''}
   <div class="sb"><div class="tabs" role="tablist">
-      <button type="button" role="tab" aria-selected="${aba === 'msg'}" data-act="aba" data-v="msg">Responder ao aluno</button>
+      ${encerrado ? '' : `<button type="button" role="tab" aria-selected="${aba === 'msg'}" data-act="aba" data-v="msg">Responder ao aluno</button>`}
       <button type="button" role="tab" class="nota" aria-selected="${aba === 'nota'}" data-act="aba" data-v="nota">Nota interna</button></div>
     <form data-form="resp-sec">
       ${aba === 'msg' ? `<select class="input" id="d-tpl" aria-label="Respostas prontas" style="margin-bottom:8px;min-height:38px;font-size:13.5px"><option value="">Inserir resposta pronta…</option>${RESPOSTAS.map((r, i) => `<option value="${i}">${esc(r)}</option>`).join('')}</select>` : ''}
       <textarea class="input" name="txt" id="d-txt" maxlength="2000" style="min-height:100px" placeholder="${aba === 'msg' ? 'Mensagem que o aluno vai ver' : 'Visível apenas para a equipe da secretaria'}" aria-label="Texto"></textarea>
       <div class="row" style="margin-top:10px;gap:8px">
         <button class="btn sm" type="submit" data-then="">${aba === 'msg' ? ICON.send + 'Enviar' : 'Salvar nota'}</button>
-        ${aba === 'msg' ? `<button class="btn sec sm" type="submit" data-then="Aguardando aluno">Enviar e aguardar aluno</button><button class="btn sec sm" type="submit" data-then="Resolvido">Enviar e resolver</button>` : ''}
+        ${aba === 'msg' ? ['Aguardando aluno', 'Resolvido'].filter(s => podeTransitar(c.status, s)).map(s => `<button class="btn sec sm" type="submit" data-then="${s}">${s === 'Resolvido' ? 'Enviar e resolver' : 'Enviar e aguardar aluno'}</button>`).join('') : ''}
       </div></form></div>
   <div class="sb"><h3 style="margin-bottom:14px">Histórico e auditoria</h3><ol class="tl">${[...c.eventos].reverse().map(evHtml).join('')}</ol></div>`;
   p.classList.add('open');
@@ -170,6 +173,7 @@ CHANGE.push(el => {
   if (el.dataset.ch && sel) {
     const c = chamado(sel);
     if (act(c, eu().id, el.dataset.ch, el.value || null)) { salvar(); refreshSec(); toast('Chamado atualizado.'); }
+    else { refreshDetail(); toast('Essa mudança não é permitida pelo fluxo do chamado.', true); }
     return;
   }
   if (el.id === 'd-tpl' && el.value !== '') { const t = $('#d-txt'); t.value = (t.value ? t.value + '\n' : '') + RESPOSTAS[+el.value]; el.value = ''; t.focus(); }
@@ -226,7 +230,7 @@ function formChamado(c) {
 /* ---------------- tipos de solicitação ---------------- */
 V.tipos = () => appShell('tipos', `
   ${pageHead('Tipos de solicitação e SLA', 'Cada tipo define o setor, os documentos pedidos e o prazo de resposta. A prioridade ajusta o prazo: Baixa ×1,5 · Normal ×1 · Alta ×0,75 · Urgente ×0,5.', `<button class="btn" type="button" data-act="tipo-novo">${ICON.plus}Novo tipo</button>`)}
-  <div class="card"><table class="tbl stack"><thead><tr><th>Tipo</th><th>Setor</th><th class="num">Prazo</th><th class="num">Chamados</th><th>Situação</th><th></th></tr></thead><tbody>
+  <div class="card"><table class="tbl stack"><thead><tr><th>Tipo</th><th>Setor</th><th class="num">Prazo</th><th class="num">Chamados</th><th>Situação</th><th><span class="sr">Ações</span></th></tr></thead><tbody>
   ${DB.tipos.map(t => {
     const n = DB.chamados.filter(c => c.tipoId === t.id).length;
     return `<tr><td class="first"><b>${esc(t.nome)}</b><br><span class="small mut">${esc(t.docs)}</span></td><td data-l="Setor">${esc(t.depto)}</td><td data-l="Prazo" class="num nowrap">${slaTxt(t.slaH)}</td><td data-l="Chamados" class="num">${n}</td>
@@ -287,7 +291,7 @@ function listaUsuarios() {
   const q = norm(qU.trim()), me = eu().id, al = abaU === 'aluno';
   const l = DB.usuarios.filter(u => u.papel === abaU && (!q || norm(u.nome + ' ' + u.email + ' ' + (u.matricula || u.siape)).includes(q)));
   if (!l.length) return emptyBox(al ? ICON.student : ICON.desk, q ? 'Ninguém encontrado' : `Nenhum ${al ? 'aluno' : 'servidor'} cadastrado`, q ? 'Tente outro termo de busca.' : `As contas aparecem aqui assim que forem criadas na página ${al ? 'de cadastro de aluno' : 'de cadastro de servidor'}.`);
-  return `<table class="tbl stack"><thead><tr><th>Nome</th><th>${al ? 'Matrícula' : 'SIAPE'}</th><th>${al ? 'Curso' : 'Setor'}</th><th class="num">Chamados</th><th>Criada em</th><th>Situação</th><th></th></tr></thead><tbody>
+  return `<table class="tbl stack"><thead><tr><th>Nome</th><th>${al ? 'Matrícula' : 'SIAPE'}</th><th>${al ? 'Curso' : 'Setor'}</th><th class="num">Chamados</th><th>Criada em</th><th>Situação</th><th><span class="sr">Ações</span></th></tr></thead><tbody>
   ${l.map(u => {
     const nc = DB.chamados.filter(c => al ? c.alunoId === u.id : c.responsavelId === u.id).length;
     return `<tr><td class="first"><div class="person">${avatar(u, 34)}<span><b>${esc(u.nome)}${u.id === me ? ' <span class="tagx">você</span>' : ''}</b><small>${esc(u.email)}</small></span></div></td>
@@ -308,10 +312,9 @@ ACT['u-ativo'] = async b => {
 ACT['u-senha'] = async b => {
   const u = usuario(b.dataset.id);
   if (!await confirmar('Redefinir senha?', `Uma senha temporária será gerada para ${u.nome}. A senha atual deixa de funcionar.`, 'Gerar senha temporária')) return;
-  const tmp = 'IF' + Math.random().toString(36).slice(2, 6) + Math.floor(1000 + Math.random() * 9000);
-  u.sal = uid('s'); u.senha = hashSenha(tmp, u.sal);
+  const tmp = senhaTemporaria(u);
   registrar(eu().id, `Redefiniu a senha de ${u.nome}.`); salvar();
-  modal('Senha temporária', `<p>Entregue esta senha para <b>${esc(u.nome)}</b>. Ela é exibida só agora; peça para trocar em "Minha conta".</p><p class="proto" style="font-size:22px;color:var(--ink);padding:14px;border:1px dashed var(--line-2);border-radius:10px;text-align:center;user-select:all">${tmp}</p>`, `<button class="btn" type="button" data-act="modal-close">Pronto</button>`);
+  modal('Senha temporária', `<p>Entregue esta senha para <b>${esc(u.nome)}</b>. Ela é exibida só agora. No próximo acesso, o sistema exige a troca.</p><p class="proto" style="font-size:22px;color:var(--ink);padding:14px;border:1px dashed var(--line-2);border-radius:10px;text-align:center;user-select:all">${tmp}</p>`, `<button class="btn" type="button" data-act="modal-close">Pronto</button>`);
 };
 
 /* ---------------- relatórios ---------------- */
@@ -337,11 +340,11 @@ V.relatorios = () => {
       <div class="kpi bad"><span class="k-l"><i></i>Prazo vencido agora</span><b>${k.vencidos.length}</b><small>${k.risco.length} em risco</small></div>
     </div>
     <div class="rep">
-      <section class="card card-b"><h3>Chamados por status</h3>${all.length ? bars(porSt, Math.max(...porSt.map(r => r[1]))) : sem}</section>
-      <section class="card card-b"><h3>Chamados por setor</h3>${all.length ? bars(porDep, Math.max(...porDep.map(r => r[1]))) : sem}</section>
-      <section class="card card-b"><h3>Cumprimento do SLA por setor</h3>${slaDep.length ? bars(slaDep.map(([d, v]) => [d, v, v < 70 ? 'bad' : v < 90 ? 'warn' : '']), 100).replace(/<span class="v">(\d+)<\/span>/g, '<span class="v">$1%</span>') : sem}</section>
-      <section class="card card-b"><h3>Avaliações dos alunos</h3>${k.nAval ? bars(notas, Math.max(...notas.map(r => r[1]))) : sem}</section>
-      <section class="card card-b wide"><h3>Trilha de auditoria</h3><p class="mut small">Últimas 40 ações no sistema, incluindo acessos, notas internas e alterações de cadastro. Os registros não podem ser editados.</p>
+      <section class="card card-b"><h2>Chamados por status</h2>${all.length ? bars(porSt, Math.max(...porSt.map(r => r[1]))) : sem}</section>
+      <section class="card card-b"><h2>Chamados por setor</h2>${all.length ? bars(porDep, Math.max(...porDep.map(r => r[1]))) : sem}</section>
+      <section class="card card-b"><h2>Cumprimento do SLA por setor</h2>${slaDep.length ? bars(slaDep.map(([d, v]) => [d, v, v < 70 ? 'bad' : v < 90 ? 'warn' : '']), 100).replace(/<span class="v">(\d+)<\/span>/g, '<span class="v">$1%</span>') : sem}</section>
+      <section class="card card-b"><h2>Avaliações dos alunos</h2>${k.nAval ? bars(notas, Math.max(...notas.map(r => r[1]))) : sem}</section>
+      <section class="card card-b wide"><h2>Trilha de auditoria</h2><p class="mut small">Últimas 40 ações no sistema, incluindo acessos, notas internas e alterações de cadastro. Os registros não podem ser editados.</p>
         ${trilha.length ? `<ul class="audit">${trilha.map(t => `<li><span class="mut nowrap">${dt(t.em)}</span><span><b>${esc(t.quem)}</b> — ${esc(t.txt)}${t.proto ? ` <span class="proto">${esc(t.proto)}</span>` : ''}</span></li>`).join('')}</ul>` : sem}</section>
     </div>`);
 };
@@ -349,9 +352,10 @@ V.relatorios = () => {
 /* ---------------- exportação CSV ---------------- */
 ACT.csv = () => {
   const lista = $('#rows') ? filtrar() : DB.chamados;
-  const cel = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const linhas = [['Protocolo', 'Aluno', 'Matrícula', 'Tipo', 'Setor', 'Prioridade', 'Status', 'Responsável', 'Aberto em', 'Prazo', 'Concluído em', 'Situação do prazo', 'Avaliação'].map(cel).join(';')]
-    .concat(lista.map(c => { const a = pessoa(c.alunoId), t = tipo(c.tipoId); return [c.protocolo, a.nome, a.matricula, t.nome, t.depto, c.prioridade, c.status, c.responsavelId ? pessoa(c.responsavelId).nome : '', dt(c.criadoEm), dt(prazoEf(c)), c.resolvidoEm ? dt(c.resolvidoEm) : '', sla(c).txt, c.avaliacao || ''].map(cel).join(';'); }));
+  /* Células que começam com = + - @ viram fórmula no Excel (CSV injection, OWASP): prefixamos com apóstrofo. */
+  const cel = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
+  const linhas = [['Protocolo', 'Assunto', 'Aluno', 'Matrícula', 'Tipo', 'Setor', 'Prioridade', 'Status', 'Responsável', 'Aberto em', 'Prazo', 'Concluído em', 'Situação do prazo', 'Avaliação'].map(cel).join(';')]
+    .concat(lista.map(c => { const a = pessoa(c.alunoId), t = tipo(c.tipoId); return [c.protocolo, c.assunto, a.nome, a.matricula, t.nome, t.depto, c.prioridade, c.status, c.responsavelId ? pessoa(c.responsavelId).nome : '', dt(c.criadoEm), dt(prazoEf(c)), c.resolvidoEm ? dt(c.resolvidoEm) : '', sla(c).txt, c.avaliacao || ''].map(cel).join(';'); }));
   const txt = linhas.join('\n');
   const m = modal('Exportar chamados (CSV)', `<p>${lista.length} chamado${lista.length === 1 ? '' : 's'}${$('#rows') ? ' com os filtros atuais' : ''}. Separado por ponto e vírgula, abre direto no Excel.</p><textarea class="input" readonly style="min-height:160px;font-family:var(--mono);font-size:12.5px">${esc(txt)}</textarea>`,
     `<button class="btn sec" type="button" id="csv-copy">Copiar</button><button class="btn" type="button" id="csv-dl">${ICON.download}Baixar arquivo</button>`);

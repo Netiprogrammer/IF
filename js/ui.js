@@ -22,7 +22,7 @@ const logoProbe = new Promise(res => {
   im.src = 'assets/logo-ifam.png';
 });
 const logoImg = () => LOGO ? `<img class="logo-ifam" src="${LOGO}" alt="Instituto Federal do Amazonas">` : `<span class="mark">${ICON.logo}</span>`;
-const brand = (href = '#inicio') => `<a class="brand" href="${href}" aria-label="SolicitaIF — página inicial">${logoImg()}${LOGO ? '<span class="sep"></span>' : ''}<span class="name"><b>SolicitaIF</b><small>Campus Manaus Zona Leste</small></span></a>`;
+const brand = (href = '#inicio') => `<a class="brand" href="${href}">${logoImg()}${LOGO ? '<span class="sep"></span>' : ''}<span class="name"><b>SolicitaIF</b><small>Campus Manaus Zona Leste</small></span></a>`;
 
 /* ---------- pequenos componentes ---------- */
 const stBadge = st => `<span class="badge ${STCLS[st] || ''}">${esc(st)}</span>`;
@@ -39,15 +39,21 @@ function pbar(c) {
 }
 const avatar = (u, s) => `<span class="avatar ${u?.papel || ''}" ${s ? `style="--s:${s}px"` : ''} aria-hidden="true">${esc(initials(u?.nome))}</span>`;
 const papelTxt = u => u.papel === 'aluno' ? `Aluno · ${u.matricula}` : `Servidor · ${u.setor}`;
-const emptyBox = (icon, titulo, texto, cta = '') => `<div class="empty"><div class="ill">${icon}</div><h3>${titulo}</h3><p>${texto}</p>${cta}</div>`;
-const fieldErr = name => `<span class="err" data-err="${name}"></span>`;
+const emptyBox = (icon, titulo, texto, cta = '') => `<div class="empty"><div class="ill">${icon}</div><h2>${titulo}</h2><p>${texto}</p>${cta}</div>`;
+const fieldErr = name => `<span class="err" data-err="${name}" aria-live="polite"></span>`;
 function pwField(id, name, label, auto, extra = '') {
   return `<div class="field"><label for="${id}">${label}</label><div class="pw"><input class="input" id="${id}" name="${name}" type="password" autocomplete="${auto}" ${extra}><button type="button" data-act="pw-toggle" aria-label="Mostrar senha">${ICON.eye}</button></div>${fieldErr(name)}</div>`;
 }
 /** Mostra os erros de validação embaixo de cada campo do formulário. */
 function showErrors(form, erros = {}) {
   $$('[data-err]', form).forEach(el => { el.textContent = erros[el.dataset.err] || ''; });
-  $$('.input', form).forEach(el => el.classList.toggle('bad', !!erros[el.name]));
+  $$('.input, input[type=checkbox]', form).forEach(el => {
+    const bad = !!erros[el.name];
+    el.classList.toggle('bad', bad);
+    bad ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid');
+    const msg = $(`[data-err="${el.name}"]`, form);
+    if (msg) { msg.id = msg.id || 'err-' + el.name + '-' + aleatorio(2); el.setAttribute('aria-describedby', msg.id); }
+  });
   const firstBad = $$('.input', form).find(el => erros[el.name]);
   firstBad && firstBad.focus();
 }
@@ -101,11 +107,10 @@ function publicShell(content) {
   const u = eu();
   return `<header class="site-head"><div class="in">${brand()}
     <nav class="site-nav" aria-label="Seções">
-      <button type="button" data-act="scroll" data-to="problema">O problema</button>
       <button type="button" data-act="scroll" data-to="como">Como funciona</button>
       <button type="button" data-act="scroll" data-to="requisitos">Requisitos</button>
-      <button type="button" data-act="scroll" data-to="professor">Testar</button>
-      <button type="button" data-act="scroll" data-to="roadmap">Roadmap</button>
+      <button type="button" data-act="scroll" data-to="professor">Roteiro de teste</button>
+      <button type="button" data-go="projeto">Documentação</button>
     </nav>
     <div class="act">${u ? `<a class="btn" href="#${casa(u)}">Ir para o ${u.papel === 'aluno' ? 'portal' : 'painel'} ${ICON.arrow}</a>`
       : `<a class="btn ghost" href="#entrar">Entrar</a><a class="btn" href="#cadastro">Criar conta</a>`}</div>
@@ -114,8 +119,8 @@ function publicShell(content) {
   <footer class="site-foot"><div class="in">
     <div><div class="brand"><span class="mark">${ICON.logo}</span><span class="name"><b>SolicitaIF</b><small>Solicitações discentes</small></span></div>
       <p style="margin:0;max-width:44ch">Protótipo acadêmico do Desafio 4 — Automação do Fluxo de Solicitações Discentes. IFAM, Campus Manaus Zona Leste.</p></div>
-    <div><h4>Sistema</h4><button class="link" type="button" data-go="entrar">Entrar</button><button class="link" type="button" data-go="cadastro">Criar conta de aluno</button><button class="link" type="button" data-go="cadastro-servidor">Criar conta de servidor</button></div>
-    <div><h4>Projeto</h4><button class="link" type="button" data-act="scroll" data-to="requisitos">Requisitos</button><button class="link" type="button" data-act="scroll" data-to="roadmap">Roadmap de 40 horas</button><button class="link" type="button" data-act="scroll" data-to="professor">Roteiro de teste</button></div>
+    <div><h2 class="fh">Sistema</h2><button class="link" type="button" data-go="entrar">Entrar</button><button class="link" type="button" data-go="cadastro">Criar conta de aluno</button><button class="link" type="button" data-go="cadastro-servidor">Criar conta de servidor</button></div>
+    <div><h2 class="fh">Projeto</h2><button class="link" type="button" data-act="ir-doc" data-v="visao">Visão e personas</button><button class="link" type="button" data-act="ir-doc" data-v="requisitos">Requisitos</button><button class="link" type="button" data-act="ir-doc" data-v="uml">Diagramas UML</button><button class="link" type="button" data-act="ir-doc" data-v="pitch">Roteiro do pitch</button><a class="link" href="https://github.com/Netiprogrammer/IF">Código no GitHub</a></div>
   </div><div class="base"><span>Os dados ficam salvos somente neste navegador. Não é um sistema oficial da instituição.</span><span>Feito com HTML, CSS e JavaScript puro.</span></div></footer>`;
 }
 
@@ -138,9 +143,9 @@ function appShell(route, content) {
     <aside class="side" aria-label="Menu">
       ${brand('#' + casa(u))}
       <div class="grp">${u.papel === 'aluno' ? 'Portal do aluno' : 'Secretaria acadêmica'}</div>
-      <nav>${items.slice(0, u.papel === 'aluno' ? 2 : 4).map(link).join('')}</nav>
+      <nav aria-label="${u.papel === 'aluno' ? 'Portal do aluno' : 'Secretaria'}">${items.slice(0, u.papel === 'aluno' ? 2 : 4).map(link).join('')}</nav>
       <div class="grp">Conta</div>
-      <nav>${items.slice(u.papel === 'aluno' ? 2 : 4).map(link).join('')}<a class="nav-a" href="#inicio">${ICON.home}<span>Página inicial</span></a></nav>
+      <nav aria-label="Conta">${items.slice(u.papel === 'aluno' ? 2 : 4).map(link).join('')}<a class="nav-a" href="#inicio">${ICON.home}<span>Página inicial</span></a></nav>
       <div class="me">${avatar(u)}<span><b>${esc(u.nome)}</b><small>${esc(papelTxt(u))}</small></span><button class="icon-btn" type="button" data-act="sair" aria-label="Sair" title="Sair">${ICON.logout}</button></div>
     </aside>
     <div>

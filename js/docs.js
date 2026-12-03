@@ -1,0 +1,321 @@
+/* =====================================================================
+   SolicitaIF · docs.js
+   Fonte única da documentação do projeto (Fases 1, 2 e 4).
+   A página #projeto lê daqui, e tools/gerar-docs.js gera os arquivos
+   docs/*.md a partir dos mesmos dados — assim os dois nunca divergem.
+   ===================================================================== */
+'use strict';
+
+const DOC = {
+  /* ---------- Fase 1 · Ideação e validação ---------- */
+  problema: 'Na secretaria acadêmica do campus, pedidos como declarações, históricos, revisões de nota e trancamentos dependem de atendimento presencial, formulários em papel e controle manual. Isso gera filas, perda de documentos entre setores, falta de prazo conhecido e insatisfação dos alunos.',
+  proposta: 'Um sistema web de autoatendimento em que cada pedido vira um chamado com protocolo, responsável e prazo (SLA), acompanhado pelo aluno em tempo real e gerido pela secretaria em um painel com indicadores.',
+  stakeholders: [
+    ['Alunos', 'Abrem e acompanham pedidos; querem rapidez, transparência e não perder aula na fila.'],
+    ['Secretaria Acadêmica', 'Atende e resolve; precisa organizar a fila, priorizar e cumprir prazos.'],
+    ['Coordenações e setores', 'Recebem pedidos da sua área (curso, estágio, assistência, TI).'],
+    ['Direção do campus', 'Acompanha indicadores de atendimento e satisfação.']
+  ],
+  personas: [
+    ['Aluna trabalhadora', 'Cursa Engenharia de Software à noite e trabalha de dia. Não consegue ir ao balcão no horário de atendimento e precisa de uma declaração para o estágio até sexta.'],
+    ['Servidora do Registro Acadêmico', 'Atende dezenas de pedidos por dia por balcão, e-mail e telefone. Controla tudo em planilha e não sabe quais pedidos estão atrasados.'],
+    ['Coordenador de curso', 'Recebe pedidos de revisão e aproveitamento repassados em papel e perde o histórico do que já foi decidido.']
+  ],
+  hipoteses: [
+    'Os alunos preferem abrir pedidos pelo celular a ir ao balcão.',
+    'Mostrar o prazo no momento do envio reduz as perguntas "e o meu pedido?".',
+    'Um painel com prazos vencidos e em risco ajuda a secretaria a priorizar.',
+    'Pausar o prazo enquanto se espera o aluno torna o indicador de SLA justo para a equipe.'
+  ],
+  validacao: [
+    'Entrevistar alunos e servidores com o roteiro abaixo e registrar as respostas.',
+    'Testar o protótipo com usuários reais (teste de usabilidade com 5 tarefas).',
+    'Medir: tempo para abrir um pedido, taxa de erros no formulário e nota de satisfação.'
+  ],
+  roteiroEntrevista: [
+    'Que tipo de pedido você mais faz (ou mais atende) na secretaria?',
+    'Como você faz esse pedido hoje e quanto tempo leva?',
+    'O que mais incomoda no processo atual?',
+    'Você já perdeu um documento ou um prazo por causa do processo? Conte como foi.',
+    'O que faria você confiar em um sistema on-line para esse pedido?'
+  ],
+  riscos: [
+    ['Dados ficam só no navegador', 'Protótipo assumidamente client-side; a evolução prevê API e banco de dados.'],
+    ['Resistência da equipe a mudar de processo', 'Chamado de balcão no mesmo sistema: o atendimento presencial continua, mas registrado.'],
+    ['Integração com o sistema acadêmico oficial', 'Fora do escopo do MVP; prevista como próxima etapa via API.']
+  ],
+
+  /* ---------- Fase 2 · Requisitos ---------- */
+  // [id, descrição, prioridade MoSCoW, onde está no código, como é testado]
+  rf: [
+    ['RF01', 'Cadastrar conta de aluno (nome, e-mail, matrícula, curso e senha).', 'Must', 'auth.js · cadastrar()', 'E2E: cadastro de aluno · Unidade: cadastro valida campos'],
+    ['RF02', 'Cadastrar conta de servidor com SIAPE, setor e código institucional.', 'Must', 'auth.js · cadastrar()', 'E2E: código institucional errado barrado'],
+    ['RF03', 'Entrar com e-mail, matrícula ou SIAPE e senha.', 'Must', 'auth.js · entrar()', 'E2E: login por matrícula e senha temporária · Unidade: login'],
+    ['RF04', 'Sair do sistema e, opcionalmente, manter-se conectado.', 'Should', 'auth.js · iniciarSessao()', 'E2E: sessão mantida ao recarregar'],
+    ['RF05', 'Abrir solicitação escolhendo tipo, assunto, descrição e anexos.', 'Must', 'views-aluno.js · FORMS.nova', 'E2E: chamado criado'],
+    ['RF06', 'Gerar protocolo único e prazo previsto no momento do envio.', 'Must', 'data.js · novoChamado()', 'Unidade: protocolo sequencial e prazo'],
+    ['RF07', 'Acompanhar status, prazo e histórico de cada chamado.', 'Must', 'views-aluno.js · viewChamado()', 'E2E: aviso ao aluno'],
+    ['RF08', 'Trocar mensagens e anexos entre aluno e secretaria.', 'Must', 'data.js · act("msg" | "anexo")', 'E2E: aluno responde e volta para análise'],
+    ['RF09', 'Cancelar solicitação antes da triagem.', 'Should', 'views-aluno.js · ACT.cancelar', 'Unidade: aluno só cancela chamado Aberto'],
+    ['RF10', 'Confirmar a resolução e avaliar o atendimento de 1 a 5, ou reabrir.', 'Should', 'views-aluno.js · ACT.confirmar', 'E2E: fechado e avaliado'],
+    ['RF11', 'Listar a fila com busca, filtros (status, prioridade, setor, tipo, responsável) e ordenação.', 'Must', 'views-secretaria.js · filtrar()', 'E2E: filtros e busca · fila atualiza sozinha'],
+    ['RF12', 'Atribuir responsável e alterar prioridade e status.', 'Must', 'data.js · act()', 'E2E: aguardando aluno · só transições válidas'],
+    ['RF13', 'Registrar notas internas que o aluno não vê.', 'Should', 'data.js · act("nota")', 'E2E: estado final só aceita nota'],
+    ['RF14', 'Registrar chamado de balcão em nome de um aluno.', 'Should', 'views-secretaria.js · formChamado()', 'E2E: balcão na fila'],
+    ['RF15', 'Editar e excluir chamados.', 'Must', 'views-secretaria.js · ACT.editar / excluir', 'E2E: editar chamado · excluir chamado'],
+    ['RF16', 'Manter tipos de solicitação (criar, editar, desativar, excluir) com setor, documentos e prazo.', 'Must', 'views-secretaria.js · formTipo()', 'E2E: tipo criado'],
+    ['RF17', 'Gerenciar usuários: desativar, reativar e redefinir senha.', 'Should', 'views-secretaria.js · V.usuarios', 'E2E: conta desativada derruba sessão'],
+    ['RF18', 'Exibir indicadores e relatórios de SLA, tempo médio, satisfação e volume por setor.', 'Must', 'data.js · indicadores()', 'Unidade: indicadores · E2E: relatório de SLA'],
+    ['RF19', 'Exportar a fila em CSV.', 'Could', 'views-secretaria.js · ACT.csv', 'E2E: CSV neutraliza fórmula'],
+    ['RF20', 'Registrar trilha de auditoria de todas as ações.', 'Must', 'data.js · log() / registrar()', 'Unidade: auditoria · E2E: trilha de auditoria'],
+    ['RF21', 'Editar os próprios dados, trocar a senha e excluir a conta.', 'Should', 'auth.js · atualizarConta()', 'E2E: troca de senha'],
+    ['RF22', 'Salvar automaticamente o rascunho da solicitação.', 'Could', 'views-aluno.js · salvarRasc()', 'E2E: rascunho salvo']
+  ],
+  rnf: [
+    ['RNF01', 'Usabilidade', 'Interface responsiva de 360 px ao desktop, pensada primeiro para o celular.'],
+    ['RNF02', 'Acessibilidade', 'WCAG 2.1 AA: contraste mínimo de 4,5:1, navegação por teclado, foco visível, rótulos e erros associados aos campos.'],
+    ['RNF03', 'Segurança', 'Senhas com hash SHA-256 e sal aleatório, escape de toda saída (XSS), proteção contra injeção de fórmula no CSV e bloqueio após 5 tentativas de login.'],
+    ['RNF04', 'Portabilidade', 'Roda em qualquer navegador moderno, sem instalação nem servidor.'],
+    ['RNF05', 'Persistência', 'Dados no localStorage do navegador; sessão separada por aba.'],
+    ['RNF06', 'Desempenho', 'Sem dependências externas em tempo de execução: fontes e bibliotecas hospedadas no próprio site.'],
+    ['RNF07', 'Disponibilidade', 'Aplicativo instalável (PWA) que funciona sem internet depois do primeiro acesso.'],
+    ['RNF08', 'Manutenibilidade', 'Código em módulos, regras de negócio centralizadas e testes automatizados.'],
+    ['RNF09', 'Privacidade (LGPD)', 'O aluno pode excluir a própria conta; os chamados ficam no histórico sem os dados pessoais.']
+  ],
+  rn: [
+    ['RN01', 'Cada tipo de solicitação define o setor responsável, os documentos pedidos e o prazo (SLA) em horas.'],
+    ['RN02', 'Prazo = abertura + SLA do tipo × fator da prioridade (Baixa 1,5 · Normal 1 · Alta 0,75 · Urgente 0,5).'],
+    ['RN03', 'O status segue a máquina de estados; Fechado e Cancelado são estados finais.'],
+    ['RN04', 'Em "Aguardando aluno" o prazo fica pausado, e o tempo pausado é somado ao prazo.'],
+    ['RN05', 'O prazo está "em risco" quando resta menos de 25% dele ou menos de 8 horas.'],
+    ['RN06', 'Ao responder um chamado sem responsável, o servidor passa a ser o responsável, e um chamado Aberto vai para Em análise.'],
+    ['RN07', 'Quando o aluno responde um chamado em "Aguardando aluno", ele volta para Em análise.'],
+    ['RN08', 'Chamado resolvido sem confirmação do aluno em 7 dias é fechado automaticamente.'],
+    ['RN09', 'O aluno só pode cancelar chamados com status Aberto.'],
+    ['RN10', 'Até 5 anexos por solicitação, de até 10 MB cada.'],
+    ['RN11', 'Criar conta de servidor exige o código institucional.'],
+    ['RN12', 'Tipos com chamados não podem ser excluídos, apenas desativados.'],
+    ['RN13', 'Conta desativada perde o acesso imediatamente.'],
+    ['RN14', 'Senha temporária obriga a troca no próximo acesso.']
+  ],
+
+  /* ---------- Fase 2 · UML (Mermaid) ---------- */
+  uml: [
+    ['Casos de uso', 'Quem faz o quê no sistema.', `flowchart LR
+  A(["Aluno"])
+  S(["Servidor da secretaria"])
+  T(["Sistema (rotina automática)"])
+  subgraph SolicitaIF
+    U1([Criar conta e entrar])
+    U2([Abrir solicitação])
+    U3([Acompanhar chamado])
+    U4([Responder e anexar])
+    U5([Cancelar solicitação])
+    U6([Avaliar ou reabrir])
+    U7([Atender a fila])
+    U8([Registrar chamado de balcão])
+    U9([Manter tipos e SLA])
+    U10([Gerenciar usuários])
+    U11([Ver relatórios e exportar CSV])
+    U12([Fechar resolvidos após 7 dias])
+  end
+  A --- U1 & U2 & U3 & U4 & U5 & U6
+  S --- U1 & U7 & U8 & U9 & U10 & U11
+  T --- U12`],
+    ['Diagrama de classes', 'Entidades guardadas no navegador e seus relacionamentos.', `classDiagram
+  direction LR
+  class Usuario {
+    +id: string
+    +papel: aluno ou servidor
+    +nome: string
+    +email: string
+    -sal: string
+    -senha: hash SHA-256
+    +ativo: boolean
+  }
+  class Aluno {
+    +matricula: string
+    +curso: string
+  }
+  class Servidor {
+    +siape: string
+    +setor: string
+  }
+  class TipoSolicitacao {
+    +nome: string
+    +depto: string
+    +slaH: number
+    +docs: string
+    +ativo: boolean
+  }
+  class Chamado {
+    +protocolo: string
+    +assunto: string
+    +prioridade: Prioridade
+    +status: Status
+    +criadoEm: data
+    +prazo: data
+    +pausado: ms
+    +avaliacao: 1..5
+    +act(acao, valor) bool
+    +sla() SituacaoPrazo
+  }
+  class Evento {
+    +em: data
+    +autor: string
+    +tipo: string
+    +texto: string
+    +interno: boolean
+  }
+  class Anexo {
+    +nome: string
+    +tamanho: bytes
+  }
+  Usuario <|-- Aluno
+  Usuario <|-- Servidor
+  Aluno "1" --> "*" Chamado : abre
+  Servidor "0..1" --> "*" Chamado : responsável
+  TipoSolicitacao "1" --> "*" Chamado : classifica
+  Chamado "1" *-- "*" Evento : histórico
+  Chamado "1" *-- "*" Anexo`],
+    ['Máquina de estados do chamado', 'Implementada em data.js (TRANSICOES): o sistema recusa qualquer mudança fora deste fluxo.', `stateDiagram-v2
+  direction LR
+  state "Em análise" as Analise
+  state "Aguardando aluno" as Aguardando
+  [*] --> Aberto : aluno envia / balcão
+  Aberto --> Analise : triagem
+  Aberto --> Aguardando : pede documento
+  Analise --> Aguardando : pede documento (SLA pausa)
+  Aguardando --> Analise : aluno responde (SLA retoma)
+  Aberto --> Resolvido
+  Analise --> Resolvido
+  Aguardando --> Resolvido
+  Resolvido --> Analise : aluno reabre
+  Resolvido --> Fechado : aluno confirma / 7 dias
+  Aberto --> Cancelado : aluno cancela
+  Analise --> Cancelado
+  Aguardando --> Cancelado
+  Fechado --> [*]
+  Cancelado --> [*]`],
+    ['Sequência: abrir e atender uma solicitação', 'Duas abas do navegador conversando pelo localStorage.', `sequenceDiagram
+  autonumber
+  actor Aluno
+  participant P as Portal do aluno
+  participant D as data.js
+  participant L as localStorage
+  participant F as Fila da secretaria (outra aba)
+  actor Servidor
+  Aluno->>P: preenche tipo, assunto e anexos
+  P->>D: novoChamado()
+  D->>D: gera protocolo e calcula prazo (RN02)
+  D->>L: salvar()
+  L-->>F: evento "storage"
+  F->>F: atualiza a fila sem recarregar
+  Servidor->>F: assume e pede documento
+  F->>D: act("st", "Aguardando aluno")
+  D->>D: pausa o SLA (RN04)
+  D->>L: salvar()
+  L-->>P: evento "storage"
+  P-->>Aluno: aviso "a secretaria aguarda você"`],
+    ['Arquitetura em camadas', 'Scripts carregados em ordem; cada camada só usa as anteriores.', `flowchart TB
+  H[index.html] --> C[core.js<br/>DOM, storage, SHA-256]
+  C --> D[data.js<br/>modelo, SLA, estados, auditoria]
+  D --> A[auth.js<br/>cadastro, login, sessão]
+  A --> U[ui.js<br/>componentes e layouts]
+  U --> V1[views-public.js]
+  U --> V2[views-aluno.js]
+  U --> V3[views-secretaria.js]
+  U --> V4[docs.js]
+  V1 & V2 & V3 & V4 --> M[main.js<br/>roteador e eventos]
+  D <-.-> LS[(localStorage)]
+  A <-.-> SS[(sessionStorage)]`]
+  ],
+
+  /* ---------- decisões de arquitetura (ADR) ---------- */
+  adr: [
+    ['SPA em JavaScript puro, sem framework', 'O desafio pede um MVP em 40 horas e a banca precisa abrir sem instalar nada. Sem build, o código roda direto no GitHub Pages e é fácil de ler na avaliação.'],
+    ['Scripts clássicos em vez de ES modules', 'ES modules não funcionam ao abrir o index.html direto do disco (file://). Com scripts em ordem fixa, o site roda de qualquer jeito.'],
+    ['Rotas por hash (#aluno, #secretaria…)', 'Funcionam em hospedagem estática sem configurar o servidor e permitem voltar e avançar no navegador.'],
+    ['localStorage para dados e sessionStorage para a sessão', 'Os dados persistem entre visitas, e cada aba tem o seu login: o professor testa aluno e secretaria ao mesmo tempo.'],
+    ['SHA-256 implementado em JS', 'crypto.subtle não existe em file:// e é assíncrono. A versão própria é síncrona e é verificada nos testes de unidade com os vetores oficiais.'],
+    ['Um único ponto de alteração (act)', 'Toda mudança de chamado passa por act(), que valida a máquina de estados e grava a auditoria. Não há como mudar status "por fora".']
+  ],
+
+  /* ---------- Fase 4 · Pitch ---------- */
+  pitch: [
+    ['0:00', 'Gancho', 'Quantas aulas você já perdeu na fila da secretaria para pedir uma simples declaração?'],
+    ['0:30', 'Problema', 'Burocracia, filas físicas, documentos perdidos e nenhum prazo conhecido. O aluno não sabe se o pedido foi visto; a secretaria não sabe o que está atrasado.'],
+    ['1:15', 'Solução', 'SolicitaIF: cada pedido vira um chamado com protocolo, responsável e prazo. Portal para o aluno, painel para a secretaria.'],
+    ['1:45', 'Demonstração ao vivo', 'Duas abas: o aluno abre um pedido, a fila da secretaria atualiza sozinha, a secretaria pede um documento (o prazo pausa), o aluno responde, o pedido é resolvido e avaliado.'],
+    ['3:45', 'Engenharia', 'Requisitos rastreados até o código e aos testes, máquina de estados validada, auditoria completa, acessibilidade WCAG AA, testes automatizados e app que funciona offline.'],
+    ['4:30', 'Próximos passos', 'API e banco de dados, login institucional, notificações por e-mail e integração com o sistema acadêmico.'],
+    ['4:50', 'Fechamento', 'Menos fila, mais transparência e prazos cumpridos. Obrigado!']
+  ],
+  perguntas: [
+    ['Os dados são seguros?', 'No protótipo, as senhas não ficam em texto (hash com sal) e toda saída é escapada. Por ser client-side, a sessão pode ser manipulada por quem tem acesso ao navegador; em produção a autenticação vai para o servidor com HTTPS e bcrypt.'],
+    ['Por que não usar um framework?', 'Para entregar em 40 horas um MVP que roda sem instalação e cujo código a banca consegue ler. A arquitetura em camadas permite migrar depois.'],
+    ['E se o aluno não responder?', 'O prazo da secretaria fica pausado (RN04). Se o pedido estiver resolvido e o aluno não confirmar, ele fecha sozinho em 7 dias (RN08).'],
+    ['Como isso escala para o campus todo?', 'O modelo de dados e as regras já estão separados da interface; trocar o localStorage por uma API é a próxima etapa.'],
+    ['Como vocês sabem que funciona?', 'Testes de unidade das regras de negócio e um teste de ponta a ponta que simula aluno e secretaria em duas abas, em computador, celular e modo escuro.']
+  ]
+};
+
+/* ---------------- página #projeto ---------------- */
+let abaDoc = 'visao';
+V.projeto = () => {
+  const tab = (k, l) => `<button type="button" data-act="aba-doc" data-v="${k}" aria-pressed="${abaDoc === k}">${l}</button>`;
+  const tbl = (cab, linhas) => `<div class="card" style="overflow:hidden"><table class="tbl stack"><thead><tr>${cab.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${linhas.map(l => `<tr>${l.map((v, i) => `<td data-l="${esc(cab[i])}" ${i === 0 ? 'class="first nowrap"' : ''}>${i === 0 ? `<b>${esc(v)}</b>` : esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const lista = l => `<ul class="doc-list">${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  const painel = {
+    visao: `<div class="doc-grid">
+      <section class="card card-b"><h2>Problema</h2><p>${esc(DOC.problema)}</p><h2>Proposta de valor</h2><p style="margin:0">${esc(DOC.proposta)}</p></section>
+      <section class="card card-b"><h2>Stakeholders</h2><dl class="facts">${DOC.stakeholders.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section>
+      <section class="card card-b"><h2>Personas</h2><dl class="facts">${DOC.personas.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section>
+      <section class="card card-b"><h2>Hipóteses a validar</h2>${lista(DOC.hipoteses)}<h2 style="margin-top:18px">Como validar</h2>${lista(DOC.validacao)}</section>
+      <section class="card card-b"><h2>Roteiro de entrevista</h2><ol class="doc-list">${DOC.roteiroEntrevista.map(x => `<li>${esc(x)}</li>`).join('')}</ol></section>
+      <section class="card card-b"><h2>Riscos e mitigação</h2><dl class="facts">${DOC.riscos.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section></div>`,
+    requisitos: `<h2 class="doc-h">Requisitos funcionais <span class="tagx">${DOC.rf.length}</span></h2>
+      <p class="mut small">Prioridade MoSCoW. A coluna "Teste" mostra como cada requisito é verificado (matriz de rastreabilidade).</p>
+      ${tbl(['ID', 'Requisito', 'Prioridade', 'Onde está', 'Teste'], DOC.rf)}
+      <h2 class="doc-h">Requisitos não funcionais</h2>${tbl(['ID', 'Categoria', 'Descrição'], DOC.rnf)}
+      <h2 class="doc-h">Regras de negócio</h2>${tbl(['ID', 'Regra'], DOC.rn)}`,
+    uml: `<div class="doc-uml">${DOC.uml.map(([t, d, code], i) => `<section class="card card-b"><h2>${esc(t)}</h2><p class="mut small">${esc(d)}</p>
+      <div class="mermaid-box" id="uml-${i}"><pre class="mermaid">${esc(code)}</pre></div></section>`).join('')}</div>`,
+    arquitetura: `<h2 class="doc-h">Decisões de arquitetura</h2><div class="doc-grid">${DOC.adr.map(([t, d], i) => `<section class="card card-b"><span class="tagx">ADR ${String(i + 1).padStart(2, '0')}</span><h2 style="margin-top:10px">${esc(t)}</h2><p class="mut" style="margin:0">${esc(d)}</p></section>`).join('')}</div>
+      <h2 class="doc-h">Qualidade</h2><div class="doc-grid">
+      <section class="card card-b"><h2>Testes automatizados</h2><ul class="doc-list"><li><b>Unidade</b> (node:test): SHA-256 com vetores oficiais, prazos, pausa do SLA, máquina de estados, cadastro e login.</li><li><b>Ponta a ponta</b> (Playwright): aluno e secretaria em duas abas, em computador, celular e modo escuro.</li></ul><p class="small mut" style="margin:0">Como rodar: veja o README do repositório.</p></section>
+      <section class="card card-b"><h2>Acessibilidade</h2><ul class="doc-list"><li>Contraste verificado de 4,5:1 ou mais (WCAG AA).</li><li>Tudo funciona pelo teclado; janelas prendem o foco e fecham com Esc.</li><li>Erros ligados aos campos (aria-invalid e aria-describedby).</li><li>Respeita "reduzir movimento" do sistema.</li></ul></section>
+      <section class="card card-b"><h2>Segurança</h2><ul class="doc-list"><li>Senhas com hash SHA-256 e sal criptográfico.</li><li>Escape de todo texto exibido (sem XSS).</li><li>CSV protegido contra injeção de fórmula.</li><li>Bloqueio de 30 s após 5 tentativas de login.</li></ul></section></div>`,
+    pitch: `<div class="doc-grid two">
+      <section class="card card-b"><h2>Roteiro do pitch (5 minutos)</h2><ol class="pitch">${DOC.pitch.map(([t, a, b]) => `<li><span class="proto">${t}</span><div><b>${esc(a)}</b><p class="mut" style="margin:2px 0 0">${esc(b)}</p></div></li>`).join('')}</ol></section>
+      <section class="card card-b"><h2>Perguntas prováveis da banca</h2><dl class="facts">${DOC.perguntas.map(([q, r]) => `<div><dt style="font-size:14px;color:var(--ink)">${esc(q)}</dt><dd class="mut">${esc(r)}</dd></div>`).join('')}</dl></section></div>`
+  };
+  return publicShell(`<section class="band"><div class="wrap">
+    <div class="sec-head"><span class="eyebrow">Documentação do projeto</span><h1 class="h2">Do problema ao pitch</h1>
+      <p>Os entregáveis das quatro fases do roadmap. Tudo também está na pasta <b>docs/</b> do repositório.</p></div>
+    <div class="seg doc-tabs" role="group" aria-label="Seções da documentação">${tab('visao', 'Fase 1 · Visão')}${tab('requisitos', 'Fase 2 · Requisitos')}${tab('uml', 'Fase 2 · UML')}${tab('arquitetura', 'Fase 3 · Arquitetura')}${tab('pitch', 'Fase 4 · Pitch')}</div>
+    <div id="doc-painel">${painel[abaDoc]}</div>
+  </div></section>`);
+};
+ACT['aba-doc'] = b => { abaDoc = b.dataset.v; render(); };
+ACT['ir-doc'] = b => { abaDoc = b.dataset.v; go('projeto'); };
+
+/* Mermaid (vendor/mermaid.min.js, ~3,5 MB) só é carregado quando a aba de UML abre. */
+let mermaidPronto = null;
+function desenharUML() {
+  if (!$('.mermaid')) return;
+  mermaidPronto = mermaidPronto || new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'vendor/mermaid.min.js'; s.onload = res; s.onerror = rej;
+    document.head.append(s);
+  });
+  $$('.mermaid-box').forEach(b => b.classList.add('carregando'));
+  mermaidPronto.then(() => {
+    const escuro = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
+    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: escuro ? 'dark' : 'base', fontFamily: 'Jakarta, system-ui, sans-serif',
+      themeVariables: escuro ? {} : { primaryColor: '#edf7ef', primaryBorderColor: '#2f9e41', primaryTextColor: '#0f1c15', lineColor: '#5d6d64', secondaryColor: '#f2f5f3', tertiaryColor: '#ffffff' } });
+    return mermaid.run({ querySelector: '.mermaid' });
+  }).catch(() => {
+    $$('.mermaid-box').forEach(b => { b.insertAdjacentHTML('afterbegin', '<p class="small mut">Não foi possível desenhar o diagrama; abaixo está o código-fonte em Mermaid.</p>'); });
+  }).finally(() => $$('.mermaid-box').forEach(b => b.classList.remove('carregando')));
+}

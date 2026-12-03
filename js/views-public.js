@@ -11,7 +11,7 @@ V.inicio = () => {
   const u = eu();
   const ctas = u
     ? `<a class="btn lg" href="#${casa(u)}">Ir para o ${u.papel === 'aluno' ? 'portal do aluno' : 'painel da secretaria'} ${ICON.arrow}</a>`
-    : `<a class="btn lg" href="#cadastro">Criar conta grátis ${ICON.arrow}</a><a class="btn sec lg" href="#entrar">Entrar</a>`;
+    : `<a class="btn lg" href="#cadastro">Criar conta ${ICON.arrow}</a><a class="btn sec lg" href="#entrar">Entrar</a>`;
   return publicShell(`
   <section class="hero"><div class="in">
     <div>
@@ -34,6 +34,7 @@ V.inicio = () => {
       </div>
       <div class="float a"><span class="fi">${ICON.check}</span><span><b>Solicitação enviada</b><span>Protocolo 2026.00042 · prazo de 3 dias</span></span></div>
       <div class="float b"><span class="fi">${ICON.msg}</span><span><b>A secretaria respondeu</b><span>Histórico escolar · agora mesmo</span></span></div>
+      <p class="shot-cap">Ilustração da fila da secretaria</p>
     </div>
   </div></section>
 
@@ -93,13 +94,13 @@ V.inicio = () => {
   </div></section>
 
   <section class="band alt" id="roadmap"><div class="wrap">
-    <div class="sec-head"><span class="eyebrow">Roadmap de 40 horas</span><h2>Ciclo de vida do produto</h2><p>Cada etapa tem uma entrega obrigatória. O progresso é cumulativo e o sucesso exige cadência ágil.</p></div>
+    <div class="sec-head"><span class="eyebrow">Roadmap de 40 horas</span><h2>Ciclo de vida do produto</h2><p>Cada etapa tem uma entrega obrigatória, e todas estão disponíveis na documentação do projeto.</p></div>
     <div class="road">
-      ${[['Fase 1', 'Ideação e validação', 'Viabilidade', ['Mapa da dor e dos stakeholders', 'Entrevistas com alunos e secretaria', 'Proposta de valor'], 100],
-         ['Fase 2', 'Arquitetura e blueprint', 'Requisitos e UML', ['Requisitos funcionais e não funcionais', 'Casos de uso e classes', 'Máquina de estados do chamado'], 100],
-         ['Fase 3', 'Construção e execução', 'Desenvolvimento do MVP', ['Portal do aluno', 'Painel com CRUD e SLA', 'Contas, relatórios e auditoria'], 85],
-         ['Fase 4', 'Go-to-market', 'O pitch', ['Demonstração ao vivo', 'Indicadores de impacto', 'Próximos passos: back-end e SSO'], 20]]
-        .map(([f, t, s, l, p], i) => `<article class="phase ${i === 2 ? 'now' : ''}"><div class="ph-t"><span>${f}</span>${i === 2 ? '<span class="here">Este protótipo</span>' : ''}</div><div class="bar5"><i style="width:${p}%"></i></div><h3>${t}</h3><div class="sub">${s}</div><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul></article>`).join('')}
+      ${[['Fase 1', 'Ideação e validação', 'Viabilidade', ['Problema e proposta de valor', 'Stakeholders e personas', 'Hipóteses e roteiro de entrevista'], 'visao', 'Ver visão do produto'],
+         ['Fase 2', 'Arquitetura e blueprint', 'Requisitos e UML', ['22 requisitos funcionais rastreados', 'Regras de negócio e não funcionais', 'Casos de uso, classes, estados e sequência'], 'requisitos', 'Ver requisitos e UML'],
+         ['Fase 3', 'Construção e execução', 'Desenvolvimento do MVP', ['Portal do aluno e painel da secretaria', 'CRUD, SLA e auditoria', 'Testes automatizados'], '', 'Você está nele'],
+         ['Fase 4', 'Go-to-market', 'O pitch', ['Roteiro de 5 minutos', 'Demonstração em duas abas', 'Perguntas prováveis da banca'], 'pitch', 'Ver roteiro do pitch']]
+        .map(([f, t, s, l, aba, cta], i) => `<article class="phase ${i === 2 ? 'now' : ''}"><div class="ph-t"><span>${f}</span><span class="here">${i === 2 ? 'Este site' : 'Entregue'}</span></div><h3>${t}</h3><div class="sub">${s}</div><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul>${aba ? `<button class="btn sec sm" type="button" data-act="ir-doc" data-v="${aba}" style="margin-top:16px">${cta}</button>` : ''}</article>`).join('')}
     </div>
   </div></section>`);
 };
@@ -142,8 +143,9 @@ FORMS.login = f => {
     const box = $('#login-err'); box.classList.remove('hide'); $('span', box).textContent = r.erro;
     f.senha.value = ''; f.senha.focus(); return;
   }
-  toast(`Olá, ${first(r.u.nome)}!`);
   const destino = voltarPara; voltarPara = null;
+  if (r.u.senhaTemp) { toast('Você entrou com uma senha temporária. Defina uma nova senha.', 'info'); go('conta'); return; }
+  toast(`Olá, ${first(r.u.nome)}!`);
   go(destino || casa(r.u));
 };
 
@@ -198,6 +200,7 @@ ACT['pw-toggle'] = b => {
   b.setAttribute('aria-label', show ? 'Ocultar senha' : 'Mostrar senha');
 };
 ACT.scroll = b => {
+  if (rotaAtual() !== 'inicio') { rolarPara = b.dataset.to; go('inicio'); return; }
   const el = document.getElementById(b.dataset.to);
   el && el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 };

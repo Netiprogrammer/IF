@@ -38,7 +38,7 @@ function alunoLista(meus) {
   if (!l.length) return `<div class="card">${emptyBox(ICON.search, 'Nada encontrado', 'Nenhum chamado corresponde a este filtro.')}</div>`;
   return l.map(c => `<a class="tcard" href="#chamado-${c.id}">
     <div><div class="tt"><span class="proto">${esc(c.protocolo)}</span><span>·</span><span>${esc(tipo(c.tipoId).nome)}</span></div>
-      <h3>${esc(c.assunto)}</h3>
+      <h2>${esc(c.assunto)}</h2>
       <div class="meta">Aberto em ${dia(c.criadoEm)} · atualizado ${rel(c.atualizadoEm)}</div></div>
     <div class="side-r">${stBadge(c.status)}${c.status === 'Cancelado' ? '' : pbar(c)}<span class="meta">${c.status === 'Cancelado' ? '' : c.resolvidoEm ? 'Concluído em ' + dia(c.resolvidoEm) : c.pausaDesde ? 'Prazo pausado' : 'Resposta até ' + dt(prazoEf(c))}</span></div></a>`).join('');
 }
@@ -71,7 +71,7 @@ V['aluno-nova'] = () => {
         <div class="row" style="margin-top:20px;justify-content:space-between"><button class="btn ghost" type="button" data-act="limpar-rasc">Limpar formulário</button><button class="btn lg" type="submit">${ICON.send}Enviar solicitação</button></div>
       </form>
       <aside class="form-aside"><div id="n-aside">${tipoAside(rasc.tipoId)}</div>
-        <div class="card card-b"><h3>Depois de enviar</h3><ul class="small mut" style="margin:0;padding-left:18px;display:grid;gap:6px">
+        <div class="card card-b"><h2>Depois de enviar</h2><ul class="small mut" style="margin:0;padding-left:18px;display:grid;gap:6px">
           <li>Você recebe um número de protocolo.</li><li>A secretaria responde por aqui, dentro do prazo.</li><li>Se pedirem um documento, você é avisado no topo da página.</li></ul></div></aside>
     </div>`);
 };
@@ -79,7 +79,7 @@ const fmtKB = b => (b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + 
 const filesHtml = (l, rm) => l.map((f, i) => `<li>${ICON.clip}<span>${esc(f.nome)}</span><small>${fmtKB(f.tam)}</small>${rm ? `<button type="button" data-act="rm-file" data-i="${i}" aria-label="Remover ${esc(f.nome)}">Remover</button>` : ''}</li>`).join('');
 function tipoAside(id) {
   const t = DB.tipos.find(x => x.id === id);
-  if (!t) return `<div class="card card-b"><h3>Prazo e documentos</h3><p class="mut small" style="margin:0">Escolha o tipo de solicitação para ver o setor responsável, o que anexar e em quanto tempo a secretaria responde.</p></div>`;
+  if (!t) return `<div class="card card-b"><h2>Prazo e documentos</h2><p class="mut small" style="margin:0">Escolha o tipo de solicitação para ver o setor responsável, o que anexar e em quanto tempo a secretaria responde.</p></div>`;
   return `<div class="card card-b tipo-card"><span class="small mut" style="font-weight:600">Prazo de resposta</span><div class="big">até ${slaTxt(t.slaH)}</div>
     <dl class="facts"><div><dt>Setor responsável</dt><dd>${esc(t.depto)}</dd></div><div><dt>O que anexar</dt><dd>${esc(t.docs)}</dd></div></dl></div>`;
 }
@@ -88,8 +88,8 @@ CHANGE.push(el => {
   if (el.id === 'n-tipo') { rasc.tipoId = el.value; salvarRasc(); $('#n-aside').innerHTML = tipoAside(el.value); }
   if (el.id === 'n-file') {
     for (const f of el.files) {
-      if (f.size > 10 * 1048576) { toast(`${f.name} passa de 10 MB.`, true); continue; }
-      if (rasc.anexos.length >= 5) { toast('Máximo de 5 anexos por solicitação.', true); break; }
+      if (f.size > REGRAS.MAX_ANEXO_MB * 1048576) { toast(`${f.name} passa de ${REGRAS.MAX_ANEXO_MB} MB.`, true); continue; }
+      if (rasc.anexos.length >= REGRAS.MAX_ANEXOS) { toast(`Máximo de ${REGRAS.MAX_ANEXOS} anexos por solicitação.`, true); break; }
       rasc.anexos.push({ nome: f.name, tam: f.size });
     }
     el.value = ''; salvarRasc(); $('#n-files').innerHTML = filesHtml(rasc.anexos, true);
@@ -131,10 +131,10 @@ function viewChamado(id) {
     ${c.status === 'Aguardando aluno' ? `<div class="note warn">${ICON.alert}<p><b>A secretaria precisa de uma resposta sua.</b> Leia a última mensagem e responda abaixo. O prazo da secretaria fica pausado até você responder.</p></div>` : ''}
     <div class="dgrid">
       <div style="display:grid;gap:16px">
-        ${c.status === 'Resolvido' ? `<div class="card card-b" style="border-color:color-mix(in srgb,var(--brand) 40%,var(--line))"><h3>Seu pedido foi resolvido</h3><p class="mut">Como foi o atendimento? Avalie e confirme para encerrar. Se algo ficou pendente, reabra o chamado.</p>
+        ${c.status === 'Resolvido' ? `<div class="card card-b" style="border-color:color-mix(in srgb,var(--brand) 40%,var(--line))"><h2>Seu pedido foi resolvido</h2><p class="mut">Como foi o atendimento? Avalie e confirme para encerrar. Se algo ficou pendente, reabra o chamado.</p>
           <div class="stars" role="radiogroup" aria-label="Nota do atendimento">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" aria-checked="${nota === n}" aria-label="${n} de 5" class="${n <= nota ? 'on' : ''}" data-act="nota" data-v="${n}">${ICON.star}</button>`).join('')}</div>
           <div class="row" style="margin-top:16px"><button class="btn" type="button" data-act="confirmar" data-id="${c.id}">${ICON.check}Confirmar e encerrar</button><button class="btn sec" type="button" data-act="reabrir" data-id="${c.id}">Reabrir chamado</button></div></div>` : ''}
-        <section class="card"><div class="card-h"><h3>Conversa e andamento</h3><span class="small mut">${evs.length} registro${evs.length === 1 ? '' : 's'}</span></div>
+        <section class="card"><div class="card-h"><h2>Conversa e andamento</h2><span class="small mut">${evs.length} registro${evs.length === 1 ? '' : 's'}</span></div>
           <div class="card-b">
             <div class="ev" style="padding-left:0;padding-bottom:20px"><div class="h"><b>Seu pedido</b> · ${dt(c.criadoEm)}</div><div class="bubble">${esc(c.descricao)}</div></div>
             <ol class="tl">${evs.map(evHtml).join('')}</ol>
@@ -187,7 +187,7 @@ ACT.cancelar = async b => {
 FORMS['resp-aluno'] = f => {
   const c = chamado(f.dataset.id), txt = f.txt.value.trim(), arq = f.arq.files[0];
   if (!txt && !arq) { toast('Escreva uma mensagem ou anexe um arquivo.', true); f.txt.focus(); return; }
-  if (arq && arq.size > 10 * 1048576) { toast('O arquivo passa de 10 MB.', true); return; }
+  if (arq && arq.size > REGRAS.MAX_ANEXO_MB * 1048576) { toast(`O arquivo passa de ${REGRAS.MAX_ANEXO_MB} MB.`, true); return; }
   if (arq) act(c, eu().id, 'anexo', { nome: arq.name, tam: arq.size });
   if (txt) act(c, eu().id, 'msg', txt);
   if (c.status === 'Aguardando aluno') act(c, null, 'st', 'Em análise');
@@ -199,9 +199,10 @@ V.conta = () => {
   const u = eu(), aluno = u.papel === 'aluno';
   return appShell('conta', `
     ${pageHead('Minha conta', 'Seus dados de acesso e preferências.')}
+    ${u.senhaTemp ? `<div class="note warn">${ICON.key}<p><b>Você está usando uma senha temporária.</b> Defina uma nova senha agora, no quadro "Alterar senha".</p></div>` : ''}
     <div class="acc">
       <form class="card card-b" data-form="conta" novalidate>
-        <div class="head">${avatar(u, 60)}<div><h3 style="margin:0">${esc(u.nome)}</h3><span class="mut small">${esc(papelTxt(u))} · conta criada em ${dia(u.criadoEm)}</span></div></div>
+        <div class="head">${avatar(u, 60)}<div><h2 style="margin:0">${esc(u.nome)}</h2><span class="mut small">${esc(papelTxt(u))} · conta criada em ${dia(u.criadoEm)}</span></div></div>
         <div class="field"><label for="a-nome">Nome completo</label><input class="input" id="a-nome" name="nome" value="${esc(u.nome)}" maxlength="80" autocomplete="name">${fieldErr('nome')}</div>
         <div class="field"><label for="a-email">E-mail</label><input class="input" id="a-email" name="email" type="email" value="${esc(u.email)}" maxlength="100" autocomplete="email">${fieldErr('email')}</div>
         <div class="grid2">
@@ -212,12 +213,12 @@ V.conta = () => {
         <button class="btn" type="submit">Salvar alterações</button>
       </form>
       <div style="display:grid;gap:16px">
-        <form class="card card-b" data-form="senha" novalidate><h3>${ICON.key.replace('<svg', '<svg style="width:18px;height:18px;vertical-align:-3px;margin-right:6px"')}Alterar senha</h3>
+        <form class="card card-b" data-form="senha" novalidate><h2>${ICON.key.replace('<svg', '<svg style="width:18px;height:18px;vertical-align:-3px;margin-right:6px"')}Alterar senha</h2>
           ${pwField('s-a', 'atual', 'Senha atual', 'current-password')}
           ${pwField('s-n', 'nova', 'Nova senha', 'new-password')}
           ${pwField('s-n2', 'nova2', 'Confirmar nova senha', 'new-password')}
           <button class="btn sec" type="submit">Alterar senha</button></form>
-        <div class="card card-b danger-zone"><h3>${aluno ? 'Excluir minha conta' : 'Dados da demonstração'}</h3>
+        <div class="card card-b danger-zone"><h2>${aluno ? 'Excluir minha conta' : 'Dados da demonstração'}</h2>
           ${aluno ? `<p class="mut small">Seu acesso é removido. Os chamados ficam no histórico da secretaria sem os seus dados pessoais (como prevê a LGPD).</p><button class="btn danger sec" type="button" data-act="excluir-conta">Excluir minha conta</button>`
             : `<p class="mut small">Apaga todas as contas, chamados e registros guardados neste navegador e volta o sistema ao estado inicial.</p><button class="btn danger sec" type="button" data-act="reset">Apagar todos os dados</button>`}</div>
       </div>
@@ -231,7 +232,7 @@ FORMS.conta = f => {
 FORMS.senha = f => {
   const r = trocarSenha(eu(), f.atual.value, f.nova.value, f.nova2.value);
   if (r.erros) { showErrors(f, r.erros); return; }
-  f.reset(); showErrors(f, {}); toast('Senha alterada.');
+  f.reset(); showErrors(f, {}); toast('Senha alterada.'); render();
 };
 ACT['excluir-conta'] = () => {
   const u = eu();

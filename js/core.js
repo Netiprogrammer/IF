@@ -12,6 +12,13 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 /** Escapa texto antes de inserir em HTML (proteção contra XSS). */
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+/** Texto hexadecimal aleatório; usa o gerador criptográfico do navegador quando existe. */
+function aleatorio(bytes = 16) {
+  const a = new Uint8Array(bytes);
+  if (globalThis.crypto?.getRandomValues) crypto.getRandomValues(a);
+  else for (let i = 0; i < bytes; i++) a[i] = Math.floor(Math.random() * 256);
+  return [...a].map(b => b.toString(16).padStart(2, '0')).join('');
+}
 /** Identificador curto e aleatório. */
 const uid = (p = '') => p + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 8);
 

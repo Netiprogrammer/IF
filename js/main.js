@@ -10,9 +10,9 @@ const ROTAS_SERVIDOR = ['secretaria', 'relatorios', 'tipos', 'usuarios'];
 const TITULOS = {
   inicio: 'SolicitaIF — Solicitações Discentes', entrar: 'Entrar', cadastro: 'Criar conta', 'cadastro-servidor': 'Criar conta de servidor',
   aluno: 'Meus chamados', 'aluno-nova': 'Nova solicitação', conta: 'Minha conta',
-  secretaria: 'Fila de chamados', relatorios: 'Relatórios', tipos: 'Tipos e SLA', usuarios: 'Usuários'
+  secretaria: 'Fila de chamados', relatorios: 'Relatórios', tipos: 'Tipos e SLA', usuarios: 'Usuários', projeto: 'Documentação do projeto'
 };
-let voltarPara = null;
+let voltarPara = null, rolarPara = null;
 
 /** Navega para uma rota (ou só redesenha, se já estiver nela). */
 function go(r) { if (location.hash === '#' + r) render(); else location.hash = r; }
@@ -28,6 +28,7 @@ function render() {
   $('.sheet-menu')?.remove();
   $('#root').innerHTML = r.startsWith('chamado-') ? viewChamado(r.slice(8)) : V[r]();
   if (r === 'secretaria') refreshSec();
+  if (r === 'projeto') desenharUML();
   syncLock();
   document.title = r === 'inicio' ? TITULOS.inicio : (TITULOS[r] || 'Chamado') + ' · SolicitaIF';
 }
@@ -83,6 +84,7 @@ addEventListener('hashchange', () => {
   if (innerWidth <= 1100) sel = null;   // no celular, a fila abre sempre na lista
   render();
   scrollTo(0, 0);
+  if (rolarPara) { document.getElementById(rolarPara)?.scrollIntoView(); rolarPara = null; return; }
   if (rotaAtual() !== 'inicio') $('#conteudo')?.focus({ preventScroll: true });
 });
 addEventListener('resize', () => syncLock());
@@ -104,7 +106,13 @@ function atualizarTela() {
 addEventListener('storage', e => {
   if (e.key === DB_KEY) { carregar(); if (!eu() && rotaAtual() !== 'inicio' && !['entrar', 'cadastro', 'cadastro-servidor'].includes(rotaAtual())) { go('entrar'); return; } atualizarTela(); }
 });
-setInterval(atualizarTela, 60e3);
+setInterval(() => { if (fecharVencidos()) salvar(); atualizarTela(); }, 60e3);
+
+/* ---------- app instalável (PWA) ----------
+   Só registra em HTTPS ou localhost; em ambientes que bloqueiam, segue sem. */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { /* sem modo offline */ }));
+}
 
 /* ---------- início ---------- */
 carregar();

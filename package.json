@@ -1,0 +1,16 @@
+{
+  "name": "solicitaif",
+  "version": "2.1.0",
+  "description": "SolicitaIF — automação do fluxo de solicitações discentes (Desafio 4, IFAM Campus Manaus Zona Leste)",
+  "private": true,
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "test": "node --test tests/unit.test.js",
+    "test:e2e": "python3 tests/e2e.py",
+    "test:a11y": "python3 tests/acessibilidade.py",
+    "docs": "node tools/gerar-docs.js"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1"
+  }
+}
