@@ -82,7 +82,8 @@ function carregar() {
   const valido = d && d.v === 3 && ['usuarios', 'tipos', 'chamados', 'logs'].every(k => Array.isArray(d[k]));
   DB = valido ? d : novoBanco();
   ['solicitaif:v1', 'solicitaif:v2', 'solicitaif:rascunho'].forEach(k => store.del(k));   // versões antigas do protótipo
-  if (!valido || fecharVencidos()) salvar();
+  const fechou = fecharVencidos(), migrou = garantirAdmin();
+  if (!valido || fechou || migrou) salvar();
 }
 /** RN08: chamados resolvidos há mais de 7 dias sem resposta do aluno são fechados pelo sistema. */
 function fecharVencidos() {
@@ -108,6 +109,35 @@ const tipo = id => DB.tipos.find(t => t.id === id) || { nome: 'Tipo removido', d
 const chamado = id => DB.chamados.find(c => c.id === id);
 const alunos = () => DB.usuarios.filter(u => u.papel === 'aluno');
 const servidores = () => DB.usuarios.filter(u => u.papel === 'servidor');
+
+/* ---------- permissões (RN15 a RN21) ----------
+   Quem pode o quê. As telas usam estas funções para mostrar ou esconder
+   ações, e o act() as aplica de novo: a regra não depende só da interface. */
+const SETOR_REGISTRO = 'Registro Acadêmico';
+const ehAdmin = u => !!u && u.papel === 'servidor' && !!u.admin && u.ativo && !u.pendente;
+const setorDe = c => tipo(c.tipoId).depto;
+const PODE = {
+  /** Aluno vê os próprios chamados; servidor, os do seu setor; administrador, todos. */
+  verChamado: (u, c) => !!u && (u.papel === 'aluno' ? c.alunoId === u.id : ehAdmin(u) || setorDe(c) === u.setor),
+  /** Atender (responder, mudar status, assumir) exige conta de servidor ativa e aprovada. */
+  atender: (u, c) => !!u && u.papel === 'servidor' && u.ativo && !u.pendente && (ehAdmin(u) || setorDe(c) === u.setor),
+  excluirChamado: u => ehAdmin(u),
+  gerirTipos: u => ehAdmin(u),
+  gerirAlunos: u => ehAdmin(u) || (!!u && u.papel === 'servidor' && u.setor === SETOR_REGISTRO && u.ativo && !u.pendente),
+  gerirServidores: u => ehAdmin(u),
+  verUsuarios: u => PODE.gerirAlunos(u) || PODE.gerirServidores(u)
+};
+/** Chamados que o usuário pode ver. */
+const visiveis = u => DB.chamados.filter(c => PODE.verChamado(u, c));
+/** Servidores que podem ser responsáveis por um chamado (mesmo setor ou administradores). */
+const atendentes = c => servidores().filter(s => PODE.atender(s, c));
+/** RN21: sempre há um administrador. Em bancos antigos, o servidor mais antigo assume o papel. */
+function garantirAdmin() {
+  const ativos = servidores().filter(u => u.ativo && !u.pendente);
+  if (!ativos.length || ativos.some(u => u.admin)) return false;
+  ativos.sort((a, b) => a.criadoEm - b.criadoEm)[0].admin = true;
+  return true;
+}
 
 /* ---------- auditoria do sistema (contas, tipos, acessos) ---------- */
 function registrar(autorId, acao) {
@@ -140,6 +170,9 @@ function consumo(c) {
 /* ---------- chamados ---------- */
 function novoChamado(d, autorId) {
   const at = Date.now();
+  const autor = autorId && usuario(autorId);
+  if (autor?.papel === 'aluno' && autor.id !== d.alunoId) return null;
+  if (autor?.papel === 'servidor' && !ehAdmin(autor) && tipo(d.tipoId).depto !== autor.setor) return null;   // balcão só do próprio setor
   const c = {
     id: uid('c'), protocolo: new Date(at).getFullYear() + '.' + String(++DB.seq).padStart(5, '0'),
     alunoId: d.alunoId, tipoId: d.tipoId, assunto: d.assunto.trim(), descricao: d.descricao.trim(),
@@ -161,6 +194,12 @@ function log(c, autorId, k, txt, interno = false) {
  *  Devolve true se algo mudou. */
 function act(c, autorId, k, v) {
   const at = Date.now();
+  /* Autorização (RN15): servidor só mexe em chamados que pode atender;
+     aluno só nos próprios, e apenas respondendo, anexando, avaliando ou mudando status. */
+  const autor = autorId ? usuario(autorId) : null;
+  if (autorId && !autor) return false;
+  if (autor?.papel === 'servidor' && !PODE.atender(autor, c)) return false;
+  if (autor?.papel === 'aluno' && (c.alunoId !== autor.id || !['st', 'msg', 'anexo', 'rate'].includes(k))) return false;
   switch (k) {
     case 'st': {
       const papel = autorId ? (usuario(autorId)?.papel || 'servidor') : 'sistema';
@@ -174,6 +213,7 @@ function act(c, autorId, k, v) {
     }
     case 'atr':
       if (c.responsavelId === (v || null)) return false;
+      if (v && !PODE.atender(usuario(v), c)) return false;      // responsável precisa ser do setor
       c.responsavelId = v || null;
       log(c, autorId, 'atribuicao', v ? `Atribuído a ${pessoa(v).nome}.` : 'Responsável removido.'); return true;
     case 'prio': {
@@ -185,7 +225,16 @@ function act(c, autorId, k, v) {
     case 'nota': log(c, autorId, 'nota', v, true); return true;
     case 'anexo': c.anexos.push(v); log(c, autorId, 'anexo', `Anexou o arquivo ${v.nome}.`); return true;
     case 'rate': c.avaliacao = v; log(c, autorId, 'avaliacao', `Avaliou o atendimento com ${v} de 5.`); return true;
-    case 'edit': Object.assign(c, v); c.prazo = calcPrazo(c); log(c, autorId, 'edicao', 'Dados do chamado editados (tipo, assunto ou descrição).'); return true;
+    case 'edit': {
+      const de = setorDe(c);
+      Object.assign(c, v); c.prazo = calcPrazo(c);
+      log(c, autorId, 'edicao', 'Dados do chamado editados (tipo, assunto ou descrição).');
+      if (setorDe(c) !== de) {                                     // RN20: mudar o tipo encaminha
+        log(c, autorId, 'encaminhado', `Encaminhado de ${de} para ${setorDe(c)}.`);
+        if (c.responsavelId && !PODE.atender(usuario(c.responsavelId), c)) { c.responsavelId = null; log(c, null, 'atribuicao', 'Responsável removido: o chamado mudou de setor.'); }
+      }
+      return true;
+    }
   }
   return false;
 }

@@ -207,8 +207,8 @@ V.conta = () => {
         <div class="field"><label for="a-email">E-mail</label><input class="input" id="a-email" name="email" type="email" value="${esc(u.email)}" maxlength="100" autocomplete="email">${fieldErr('email')}</div>
         <div class="grid2">
           <div class="field"><label for="a-id">${aluno ? 'Matrícula' : 'SIAPE'}</label><input class="input" id="a-id" value="${esc(aluno ? u.matricula : u.siape)}" disabled><span class="hint">Não pode ser alterado.</span></div>
-          ${aluno ? `<div class="field"><label for="a-curso">Curso</label><select class="input" id="a-curso" name="curso">${CURSOS.map(c => `<option ${c === u.curso ? 'selected' : ''}>${c}</option>`).join('')}</select>${fieldErr('curso')}</div>`
-            : `<div class="field"><label for="a-setor">Setor</label><select class="input" id="a-setor" name="setor">${DEPTOS.map(d => `<option ${d === u.setor ? 'selected' : ''}>${d}</option>`).join('')}</select>${fieldErr('setor')}</div>`}
+          ${aluno ? `<div class="field"><label for="a-curso">Curso</label><input class="input" id="a-curso" value="${esc(u.curso)}" disabled><span class="hint">Alterado somente pelo Registro Acadêmico.</span></div>`
+            : `<div class="field"><label for="a-setor">Setor</label><input class="input" id="a-setor" value="${esc(u.setor)}" disabled><span class="hint">Definido por um administrador.</span></div>`}
         </div>
         <button class="btn" type="submit">Salvar alterações</button>
       </form>
@@ -218,9 +218,9 @@ V.conta = () => {
           ${pwField('s-n', 'nova', 'Nova senha', 'new-password')}
           ${pwField('s-n2', 'nova2', 'Confirmar nova senha', 'new-password')}
           <button class="btn sec" type="submit">Alterar senha</button></form>
-        <div class="card card-b danger-zone"><h2>${aluno ? 'Excluir minha conta' : 'Dados da demonstração'}</h2>
-          ${aluno ? `<p class="mut small">Seu acesso é removido. Os chamados ficam no histórico da secretaria sem os seus dados pessoais (como prevê a LGPD).</p><button class="btn danger sec" type="button" data-act="excluir-conta">Excluir minha conta</button>`
-            : `<p class="mut small">Apaga todas as contas, chamados e registros guardados neste navegador e volta o sistema ao estado inicial.</p><button class="btn danger sec" type="button" data-act="reset">Apagar todos os dados</button>`}</div>
+        ${aluno ? `<div class="card card-b danger-zone"><h2>Excluir minha conta</h2><p class="mut small">Seu acesso é removido. Os chamados ficam no histórico da secretaria sem os seus dados pessoais (como prevê a LGPD).</p><button class="btn danger sec" type="button" data-act="excluir-conta">Excluir minha conta</button></div>`
+          : ehAdmin(u) ? `<div class="card card-b danger-zone"><h2>Dados da demonstração</h2><p class="mut small">Exclusivo do administrador. Apaga todas as contas, chamados e registros guardados neste navegador e volta o sistema ao estado inicial.</p><button class="btn danger sec" type="button" data-act="reset">Apagar todos os dados</button></div>`
+          : `<div class="card card-b"><h2>Seu perfil</h2><p class="mut small" style="margin:0">Você atende os chamados do setor <b>${esc(u.setor)}</b>. Para mudar de setor ou desligar sua conta, fale com um administrador do sistema.</p></div>`}
       </div>
     </div>`);
 };

@@ -13,6 +13,7 @@ const TITULOS = {
   secretaria: 'Fila de chamados', relatorios: 'Relatórios', tipos: 'Tipos e SLA', usuarios: 'Usuários', projeto: 'Documentação do projeto'
 };
 let voltarPara = null, rolarPara = null;
+let aposRota = null;   // ação a executar depois da próxima troca de página (ex.: abrir um aviso)
 
 /** Navega para uma rota (ou só redesenha, se já estiver nela). */
 function go(r) { if (location.hash === '#' + r) render(); else location.hash = r; }
@@ -25,6 +26,7 @@ function render() {
   const need = r.startsWith('chamado-') || ROTAS_ALUNO.includes(r) ? 'aluno' : ROTAS_SERVIDOR.includes(r) ? 'servidor' : r === 'conta' ? 'qualquer' : null;
   if (need && !u) { voltarPara = r; toast('Entre na sua conta para continuar.', 'info'); go('entrar'); return; }
   if (need && need !== 'qualquer' && u.papel !== need) { toast(need === 'aluno' ? 'Essa página é do portal do aluno.' : 'Essa página é da secretaria.', true); go(casa(u)); return; }
+  if (r === 'usuarios' && !PODE.verUsuarios(u)) { toast('Seu perfil não gerencia contas de usuários.', true); go(casa(u)); return; }
   $('.sheet-menu')?.remove();
   $('#root').innerHTML = r.startsWith('chamado-') ? viewChamado(r.slice(8)) : V[r]();
   if (r === 'secretaria') refreshSec();
@@ -38,6 +40,7 @@ ACT['modal-close'] = () => closeModal();
 ACT['modal-bg'] = (b, e) => { if (e.target === b) closeModal(); };
 ACT.sair = () => { encerrarSessao(); sel = null; toast('Você saiu da sua conta.'); go('inicio'); };
 ACT.reset = async () => {
+  if (!ehAdmin(eu())) { toast('Somente o administrador apaga os dados do sistema.', true); return; }
   if (!await confirmar('Apagar todos os dados?', 'Todas as contas, chamados e registros deste navegador serão apagados. O catálogo de tipos volta ao padrão. Não dá para desfazer.', 'Apagar tudo', true)) return;
   DB = novoBanco(); salvar();
   store.del(RECENT_KEY); store.del(FKEY); F = { ...F0 }; sel = null;
@@ -84,6 +87,7 @@ addEventListener('hashchange', () => {
   if (innerWidth <= 1100) sel = null;   // no celular, a fila abre sempre na lista
   render();
   scrollTo(0, 0);
+  if (aposRota) { const f = aposRota; aposRota = null; f(); return; }
   if (rolarPara) { document.getElementById(rolarPara)?.scrollIntoView(); rolarPara = null; return; }
   if (rotaAtual() !== 'inicio') $('#conteudo')?.focus({ preventScroll: true });
 });

@@ -11,7 +11,9 @@ Quem faz o quê no sistema.
 ```mermaid
 flowchart LR
   A(["Aluno"])
-  S(["Servidor da secretaria"])
+  S(["Servidor do setor"])
+  R(["Registro Acadêmico"])
+  D(["Administrador"])
   T(["Sistema (rotina automática)"])
   subgraph SolicitaIF
     U1([Criar conta e entrar])
@@ -26,9 +28,15 @@ flowchart LR
     U10([Gerenciar usuários])
     U11([Ver relatórios e exportar CSV])
     U12([Fechar resolvidos após 7 dias])
+    U13([Aprovar contas de servidor])
+    U14([Encaminhar a outro setor])
   end
   A --- U1 & U2 & U3 & U4 & U5 & U6
-  S --- U1 & U7 & U8 & U9 & U10 & U11
+  S --- U1 & U7 & U8 & U11 & U14
+  R --- U10
+  D --- U9 & U10 & U13
+  R -. é um .-> S
+  D -. é um .-> S
   T --- U12
 ```
 
@@ -55,6 +63,8 @@ classDiagram
   class Servidor {
     +siape: string
     +setor: string
+    +admin: boolean
+    +pendente: boolean
   }
   class TipoSolicitacao {
     +nome: string

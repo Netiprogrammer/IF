@@ -64,12 +64,15 @@ const DOC = {
     ['RF14', 'Registrar chamado de balcão em nome de um aluno.', 'Should', 'views-secretaria.js · formChamado()', 'E2E: balcão na fila'],
     ['RF15', 'Editar e excluir chamados.', 'Must', 'views-secretaria.js · ACT.editar / excluir', 'E2E: editar chamado · excluir chamado'],
     ['RF16', 'Manter tipos de solicitação (criar, editar, desativar, excluir) com setor, documentos e prazo.', 'Must', 'views-secretaria.js · formTipo()', 'E2E: tipo criado'],
-    ['RF17', 'Gerenciar usuários: desativar, reativar e redefinir senha.', 'Should', 'views-secretaria.js · V.usuarios', 'E2E: conta desativada derruba sessão'],
+    ['RF17', 'Gerenciar contas conforme o perfil: desativar, reativar, redefinir senha, mudar curso (aluno) ou setor e perfil (servidor).', 'Should', 'auth.js · gerirConta()', 'E2E: conta desativada derruba sessão · Unidade: gestão de contas respeita o perfil'],
     ['RF18', 'Exibir indicadores e relatórios de SLA, tempo médio, satisfação e volume por setor.', 'Must', 'data.js · indicadores()', 'Unidade: indicadores · E2E: relatório de SLA'],
     ['RF19', 'Exportar a fila em CSV.', 'Could', 'views-secretaria.js · ACT.csv', 'E2E: CSV neutraliza fórmula'],
     ['RF20', 'Registrar trilha de auditoria de todas as ações.', 'Must', 'data.js · log() / registrar()', 'Unidade: auditoria · E2E: trilha de auditoria'],
-    ['RF21', 'Editar os próprios dados, trocar a senha e excluir a conta.', 'Should', 'auth.js · atualizarConta()', 'E2E: troca de senha'],
-    ['RF22', 'Salvar automaticamente o rascunho da solicitação.', 'Could', 'views-aluno.js · salvarRasc()', 'E2E: rascunho salvo']
+    ['RF21', 'Editar o próprio nome e e-mail, trocar a senha e excluir a conta.', 'Should', 'auth.js · atualizarConta()', 'E2E: troca de senha · aluno não troca o próprio curso'],
+    ['RF22', 'Salvar automaticamente o rascunho da solicitação.', 'Could', 'views-aluno.js · salvarRasc()', 'E2E: rascunho salvo'],
+    ['RF23', 'Aprovar ou recusar pedidos de conta de servidor.', 'Must', 'auth.js · gerirConta("aprovar")', 'E2E: administrador aprova servidor · Unidade: primeiro servidor vira administrador'],
+    ['RF24', 'Restringir a fila, as ações e os relatórios ao setor do servidor.', 'Must', 'data.js · PODE / visiveis()', 'E2E: servidor de outro setor não vê o chamado · Unidade: servidor só atende o próprio setor'],
+    ['RF25', 'Encaminhar um chamado para outro setor trocando o tipo.', 'Should', 'data.js · act("edit")', 'Unidade: encaminhar para outro setor']
   ],
   rnf: [
     ['RNF01', 'Usabilidade', 'Interface responsiva de 360 px ao desktop, pensada primeiro para o celular.'],
@@ -96,14 +99,36 @@ const DOC = {
     ['RN11', 'Criar conta de servidor exige o código institucional.'],
     ['RN12', 'Tipos com chamados não podem ser excluídos, apenas desativados.'],
     ['RN13', 'Conta desativada perde o acesso imediatamente.'],
-    ['RN14', 'Senha temporária obriga a troca no próximo acesso.']
+    ['RN14', 'Senha temporária obriga a troca no próximo acesso.'],
+    ['RN15', 'O servidor só vê e atende chamados de tipos do seu setor; administradores supervisionam todos os setores. A regra é aplicada no act(), e não só na tela.'],
+    ['RN16', 'A primeira conta de servidor é a do administrador; as seguintes ficam pendentes até um administrador aprovar.'],
+    ['RN17', 'Ninguém altera o próprio curso, setor, matrícula ou SIAPE: o curso muda pelo Registro Acadêmico, o setor pelo administrador.'],
+    ['RN18', 'Contas de alunos são geridas pelo Registro Acadêmico e por administradores; contas de servidores, só por administradores.'],
+    ['RN19', 'Manter o catálogo de tipos e excluir chamados são ações exclusivas de administradores.'],
+    ['RN20', 'Trocar o tipo de um chamado para outro setor o encaminha; o responsável sai se não for desse setor.'],
+    ['RN21', 'O sistema sempre tem um administrador; ninguém gerencia a própria conta pela área de usuários.']
+  ],
+  // [ação, aluno, servidor do setor, Registro Acadêmico, administrador]
+  permissoes: [
+    ['Abrir, acompanhar, responder e avaliar os próprios pedidos', 'Sim', '—', '—', '—'],
+    ['Ver e atender a fila de chamados', '—', 'Só do seu setor', 'Só do seu setor', 'Todos os setores'],
+    ['Registrar chamado de balcão', '—', 'Tipos do seu setor', 'Tipos do seu setor', 'Qualquer tipo'],
+    ['Encaminhar chamado para outro setor', '—', 'Sim', 'Sim', 'Sim'],
+    ['Excluir chamado', '—', 'Não', 'Não', 'Sim'],
+    ['Manter tipos de solicitação e prazos', '—', 'Só consulta', 'Só consulta', 'Sim'],
+    ['Gerir contas de alunos (curso, acesso, senha)', '—', 'Não', 'Sim', 'Sim'],
+    ['Aprovar servidores e definir setor e perfil', '—', 'Não', 'Não', 'Sim'],
+    ['Relatórios e auditoria', '—', 'Do seu setor', 'Do seu setor', 'Completos'],
+    ['Alterar o próprio curso ou setor', 'Não', 'Não', 'Não', 'Não']
   ],
 
   /* ---------- Fase 2 · UML (Mermaid) ---------- */
   uml: [
     ['Casos de uso', 'Quem faz o quê no sistema.', `flowchart LR
   A(["Aluno"])
-  S(["Servidor da secretaria"])
+  S(["Servidor do setor"])
+  R(["Registro Acadêmico"])
+  D(["Administrador"])
   T(["Sistema (rotina automática)"])
   subgraph SolicitaIF
     U1([Criar conta e entrar])
@@ -118,9 +143,15 @@ const DOC = {
     U10([Gerenciar usuários])
     U11([Ver relatórios e exportar CSV])
     U12([Fechar resolvidos após 7 dias])
+    U13([Aprovar contas de servidor])
+    U14([Encaminhar a outro setor])
   end
   A --- U1 & U2 & U3 & U4 & U5 & U6
-  S --- U1 & U7 & U8 & U9 & U10 & U11
+  S --- U1 & U7 & U8 & U11 & U14
+  R --- U10
+  D --- U9 & U10 & U13
+  R -. é um .-> S
+  D -. é um .-> S
   T --- U12`],
     ['Diagrama de classes', 'Entidades guardadas no navegador e seus relacionamentos.', `classDiagram
   direction LR
@@ -140,6 +171,8 @@ const DOC = {
   class Servidor {
     +siape: string
     +setor: string
+    +admin: boolean
+    +pendente: boolean
   }
   class TipoSolicitacao {
     +nome: string
@@ -256,6 +289,7 @@ const DOC = {
     ['Por que não usar um framework?', 'Para entregar em 40 horas um MVP que roda sem instalação e cujo código a banca consegue ler. A arquitetura em camadas permite migrar depois.'],
     ['E se o aluno não responder?', 'O prazo da secretaria fica pausado (RN04). Se o pedido estiver resolvido e o aluno não confirmar, ele fecha sozinho em 7 dias (RN08).'],
     ['Como isso escala para o campus todo?', 'O modelo de dados e as regras já estão separados da interface; trocar o localStorage por uma API é a próxima etapa.'],
+    ['Um servidor pode mexer em chamado de outro setor?', 'Não. Cada servidor só vê e atende os chamados do próprio setor, e a regra é aplicada no ponto único de alteração (act), não só escondendo botões. Setor e curso não podem ser trocados pelo próprio usuário: o administrador define o setor e o Registro Acadêmico, o curso. Novos servidores só entram depois de aprovados.'],
     ['Como vocês sabem que funciona?', 'Testes de unidade das regras de negócio e um teste de ponta a ponta que simula aluno e secretaria em duas abas, em computador, celular e modo escuro.']
   ]
 };
@@ -278,7 +312,8 @@ V.projeto = () => {
       <p class="mut small">Prioridade MoSCoW. A coluna "Teste" mostra como cada requisito é verificado (matriz de rastreabilidade).</p>
       ${tbl(['ID', 'Requisito', 'Prioridade', 'Onde está', 'Teste'], DOC.rf)}
       <h2 class="doc-h">Requisitos não funcionais</h2>${tbl(['ID', 'Categoria', 'Descrição'], DOC.rnf)}
-      <h2 class="doc-h">Regras de negócio</h2>${tbl(['ID', 'Regra'], DOC.rn)}`,
+      <h2 class="doc-h">Regras de negócio</h2>${tbl(['ID', 'Regra'], DOC.rn)}
+      <h2 class="doc-h">Matriz de permissões</h2><p class="mut small">Quem pode fazer o quê. Aplicada em data.js (PODE) e auth.js (gerirConta).</p>${tbl(['Ação', 'Aluno', 'Servidor do setor', 'Registro Acadêmico', 'Administrador'], DOC.permissoes)}`,
     uml: `<div class="doc-uml">${DOC.uml.map(([t, d, code], i) => `<section class="card card-b"><h2>${esc(t)}</h2><p class="mut small">${esc(d)}</p>
       <div class="mermaid-box" id="uml-${i}"><pre class="mermaid">${esc(code)}</pre></div></section>`).join('')}</div>`,
     arquitetura: `<h2 class="doc-h">Decisões de arquitetura</h2><div class="doc-grid">${DOC.adr.map(([t, d], i) => `<section class="card card-b"><span class="tagx">ADR ${String(i + 1).padStart(2, '0')}</span><h2 style="margin-top:10px">${esc(t)}</h2><p class="mut" style="margin:0">${esc(d)}</p></section>`).join('')}</div>

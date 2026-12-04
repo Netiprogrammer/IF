@@ -42,7 +42,7 @@ function pbar(c) {
   return `<div class="pbar ${cls}" title="Prazo consumido"><i style="width:${Math.round(consumo(c) * 100)}%"></i></div>`;
 }
 const avatar = (u, s) => `<span class="avatar ${u?.papel || ''}" ${s ? `style="--s:${s}px"` : ''} aria-hidden="true">${esc(initials(u?.nome))}</span>`;
-const papelTxt = u => u.papel === 'aluno' ? `Aluno · ${u.matricula}` : `Servidor · ${u.setor}`;
+const papelTxt = u => u.papel === 'aluno' ? `Aluno · ${u.matricula}` : `${u.admin ? 'Administrador' : 'Servidor'} · ${u.setor}`;
 const emptyBox = (icon, titulo, texto, cta = '') => `<div class="empty"><div class="ill">${icon}</div><h2>${titulo}</h2><p>${texto}</p>${cta}</div>`;
 const fieldErr = name => `<span class="err" data-err="${name}" aria-live="polite"></span>`;
 function pwField(id, name, label, auto, extra = '') {
@@ -135,21 +135,23 @@ function navItems(u) {
     const pend = meus.filter(c => c.status === 'Aguardando aluno' || c.status === 'Resolvido').length;
     return [['aluno', 'Meus chamados', ICON.inbox, pend, 'Chamados'], ['aluno-nova', 'Nova solicitação', ICON.plus, 0, 'Nova'], ['conta', 'Minha conta', ICON.user, 0, 'Conta']];
   }
-  const triagem = DB.chamados.filter(c => c.status === 'Aberto' && !c.responsavelId).length;
-  return [['secretaria', 'Fila de chamados', ICON.inbox, triagem, 'Fila'], ['relatorios', 'Relatórios', ICON.chart, 0, 'Relatórios'], ['tipos', 'Tipos e SLA', ICON.tag, 0, 'Tipos'], ['usuarios', 'Usuários', ICON.users, 0, 'Usuários'], ['conta', 'Minha conta', ICON.user, 0, 'Conta']];
+  const triagem = visiveis(u).filter(c => c.status === 'Aberto' && !c.responsavelId).length;
+  const pendentes = PODE.gerirServidores(u) ? servidores().filter(s => s.pendente).length : 0;
+  return [['secretaria', 'Fila de chamados', ICON.inbox, triagem, 'Fila'], ['relatorios', 'Relatórios', ICON.chart, 0, 'Relatórios'], ['tipos', 'Tipos e SLA', ICON.tag, 0, 'Tipos'],
+    ...(PODE.verUsuarios(u) ? [['usuarios', 'Usuários', ICON.users, pendentes, 'Usuários']] : []), ['conta', 'Minha conta', ICON.user, 0, 'Conta']];
 }
 function appShell(route, content) {
   const u = eu();
   const base = route.startsWith('chamado-') ? 'aluno' : route;
-  const items = navItems(u);
+  const items = navItems(u), corte = items.length - 1;   // o último item (Minha conta) vai para o grupo "Conta"
   const link = ([h, l, ic, n]) => `<a class="nav-a" href="#${h}" ${h === base ? 'aria-current="page"' : ''}>${ic}<span>${l}</span>${n ? `<span class="cnt" aria-label="${n} pendentes">${n}</span>` : ''}</a>`;
   return `<div class="shell">
     <aside class="side" aria-label="Menu">
       ${brand('#' + casa(u))}
       <div class="grp">${u.papel === 'aluno' ? 'Portal do aluno' : 'Secretaria acadêmica'}</div>
-      <nav aria-label="${u.papel === 'aluno' ? 'Portal do aluno' : 'Secretaria'}">${items.slice(0, u.papel === 'aluno' ? 2 : 4).map(link).join('')}</nav>
+      <nav aria-label="${u.papel === 'aluno' ? 'Portal do aluno' : 'Secretaria'}">${items.slice(0, corte).map(link).join('')}</nav>
       <div class="grp">Conta</div>
-      <nav aria-label="Conta">${items.slice(u.papel === 'aluno' ? 2 : 4).map(link).join('')}<a class="nav-a" href="#inicio">${ICON.home}<span>Página inicial</span></a></nav>
+      <nav aria-label="Conta">${items.slice(corte).map(link).join('')}<a class="nav-a" href="#inicio">${ICON.home}<span>Página inicial</span></a></nav>
       <div class="me">${avatar(u)}<span><b>${esc(u.nome)}</b><small>${esc(papelTxt(u))}</small></span><button class="icon-btn" type="button" data-act="sair" aria-label="Sair" title="Sair">${ICON.logout}</button></div>
     </aside>
     <div>

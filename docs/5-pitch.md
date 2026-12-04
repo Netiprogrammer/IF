@@ -26,5 +26,8 @@ O prazo da secretaria fica pausado (RN04). Se o pedido estiver resolvido e o alu
 **Como isso escala para o campus todo?**  
 O modelo de dados e as regras já estão separados da interface; trocar o localStorage por uma API é a próxima etapa.
 
+**Um servidor pode mexer em chamado de outro setor?**  
+Não. Cada servidor só vê e atende os chamados do próprio setor, e a regra é aplicada no ponto único de alteração (act), não só escondendo botões. Setor e curso não podem ser trocados pelo próprio usuário: o administrador define o setor e o Registro Acadêmico, o curso. Novos servidores só entram depois de aprovados.
+
 **Como vocês sabem que funciona?**  
 Testes de unidade das regras de negócio e um teste de ponta a ponta que simula aluno e secretaria em duas abas, em computador, celular e modo escuro.

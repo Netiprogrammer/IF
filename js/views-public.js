@@ -84,11 +84,12 @@ V.inicio = () => {
         <p>Nada vem preenchido: você cria as contas e os pedidos. Tudo fica salvo neste navegador, inclusive se fechar e abrir de novo.</p>
         <div class="row" style="margin-top:24px"><a class="btn" href="#cadastro-servidor">Criar conta de servidor</a><a class="btn sec" href="#cadastro">Criar conta de aluno</a></div></div>
       <ol>
-        <li><span>Crie uma <b>conta de servidor</b> com o código institucional <code>${CODIGO_SERVIDOR}</code>.</span></li>
+        <li><span>Crie uma <b>conta de servidor</b> com o código <code>${CODIGO_SERVIDOR}</code>. A primeira é a do <b>administrador</b>.</span></li>
         <li><span>Abra <b>outra aba</b> do site e crie uma <b>conta de aluno</b>. Cada aba guarda o seu próprio login.</span></li>
         <li><span>Como aluno, <b>abra uma solicitação</b> e anexe um arquivo.</span></li>
-        <li><span>Na aba da secretaria, <b>assuma o chamado</b> e peça um documento: o prazo fica pausado.</span></li>
+        <li><span>Na aba do administrador, <b>assuma o chamado</b> e peça um documento: o prazo fica pausado.</span></li>
         <li><span>Responda como aluno. Depois <b>resolva, avalie</b> e confira os <b>Relatórios</b>.</span></li>
+        <li><span>Extra: peça uma conta de servidor de <b>outro setor</b>. Ela só entra depois de <b>aprovada em Usuários</b> e só vê os chamados do próprio setor.</span></li>
       </ol>
     </div>
   </div></section>
@@ -97,7 +98,7 @@ V.inicio = () => {
     <div class="sec-head"><span class="eyebrow">Roadmap de 40 horas</span><h2>Ciclo de vida do produto</h2><p>Cada etapa tem uma entrega obrigatória, e todas estão disponíveis na documentação do projeto.</p></div>
     <div class="road">
       ${[['Fase 1', 'Ideação e validação', 'Viabilidade', ['Problema e proposta de valor', 'Stakeholders e personas', 'Hipóteses e roteiro de entrevista'], 'visao', 'Ver visão do produto'],
-         ['Fase 2', 'Arquitetura e blueprint', 'Requisitos e UML', ['22 requisitos funcionais rastreados', 'Regras de negócio e não funcionais', 'Casos de uso, classes, estados e sequência'], 'requisitos', 'Ver requisitos e UML'],
+         ['Fase 2', 'Arquitetura e blueprint', 'Requisitos e UML', ['25 requisitos funcionais rastreados', 'Regras de negócio e não funcionais', 'Casos de uso, classes, estados e sequência'], 'requisitos', 'Ver requisitos e UML'],
          ['Fase 3', 'Construção e execução', 'Desenvolvimento do MVP', ['Portal do aluno e painel da secretaria', 'CRUD, SLA e auditoria', 'Testes automatizados'], '', 'Você está nele'],
          ['Fase 4', 'Go-to-market', 'O pitch', ['Roteiro de 5 minutos', 'Demonstração em duas abas', 'Perguntas prováveis da banca'], 'pitch', 'Ver roteiro do pitch']]
         .map(([f, t, s, l, aba, cta], i) => `<article class="phase ${i === 2 ? 'now' : ''}"><div class="ph-t"><span>${f}</span><span class="here">${i === 2 ? 'Este site' : 'Entregue'}</span></div><h3>${t}</h3><div class="sub">${s}</div><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul>${aba ? `<button class="btn sec sm" type="button" data-act="ir-doc" data-v="${aba}" style="margin-top:16px">${cta}</button>` : ''}</article>`).join('')}
@@ -169,7 +170,8 @@ function cadastroView(papel) {
              <div class="field"><label for="c-setor">Setor</label><select class="input" id="c-setor" name="setor"><option value="">Selecione</option>${DEPTOS.map(d => `<option>${d}</option>`).join('')}</select>${fieldErr('setor')}</div>`}
       </div>
       ${aluno ? '' : `<div class="field"><label for="c-cod">Código institucional</label><input class="input" id="c-cod" name="codigo" autocomplete="off" placeholder="Fornecido pela coordenação">
-        <span class="hint">Para a demonstração, use <b>${CODIGO_SERVIDOR}</b>.</span>${fieldErr('codigo')}</div>`}
+        <span class="hint">Para a demonstração, use <b>${CODIGO_SERVIDOR}</b>.</span>${fieldErr('codigo')}</div>
+        <div class="note info">${ICON.shield}<p>${servidores().some(s => s.ativo && !s.pendente) ? 'Seu pedido vai para um <b>administrador</b>, que confere o setor e aprova a conta. Depois disso você entra normalmente.' : 'Esta será a <b>primeira conta de servidor</b>: ela vira a conta de <b>administrador</b>, que aprova os próximos servidores.'}</p></div>`}
       ${pwField('c-pw', 'senha', 'Senha', 'new-password', 'maxlength="64"')}
       <div class="meter" id="c-meter" data-v="0" aria-hidden="true" style="margin:-10px 0 16px"><i></i><i></i><i></i><i></i></div>
       ${pwField('c-pw2', 'senha2', 'Confirmar senha', 'new-password', 'maxlength="64"')}
@@ -188,9 +190,14 @@ FORMS.cadastro = f => {
   d.codigo = d.codigo || '';
   const r = cadastrar(d);
   if (r.erros) { showErrors(f, r.erros); return; }
+  if (r.pendente) {        // RN16: servidor novo espera a aprovação de um administrador
+    aposRota = () => modal('Pedido de conta enviado', `<p>A conta de <b>${esc(r.u.nome)}</b> (${esc(r.u.setor)}) foi criada e <b>aguarda a aprovação de um administrador</b>.</p><p style="margin:0">Peça para um administrador abrir <b>Usuários → Servidores</b> e aprovar. Depois disso, é só entrar.</p>`,
+      `<button class="btn" type="button" data-act="modal-close">Entendi</button>`);
+    go('entrar'); return;
+  }
   iniciarSessao(r.u, false);
   registrar(r.u.id, 'Entrou no sistema.'); salvar();
-  toast(`Conta criada. Bem-vindo(a), ${first(r.u.nome)}!`);
+  toast(r.u.admin ? `Conta criada. ${first(r.u.nome)}, você é o administrador do sistema.` : `Conta criada. Bem-vindo(a), ${first(r.u.nome)}!`, r.u.admin ? 'info' : false);
   go(casa(r.u));
 };
 ACT['pw-toggle'] = b => {

@@ -15,7 +15,7 @@ Portal de autoatendimento para alunos e painel de controle para a Secretaria Aca
 | Fase | Entrega | Onde está |
 |---|---|---|
 | 1 · Ideação e validação | Problema, proposta de valor, stakeholders, personas, hipóteses, roteiro de entrevista e riscos | [docs/1-visao.md](docs/1-visao.md) |
-| 2 · Arquitetura e blueprint | 22 requisitos funcionais com matriz de rastreabilidade, 9 não funcionais e 14 regras de negócio | [docs/2-requisitos.md](docs/2-requisitos.md) |
+| 2 · Arquitetura e blueprint | 25 requisitos funcionais com matriz de rastreabilidade, 9 não funcionais, 21 regras de negócio e matriz de permissões | [docs/2-requisitos.md](docs/2-requisitos.md) |
 | 2 · Arquitetura e blueprint | UML: casos de uso, classes, máquina de estados, sequência e arquitetura | [docs/3-uml.md](docs/3-uml.md) |
 | 3 · Construção e execução | MVP (este site), decisões de arquitetura e testes automatizados | [docs/4-arquitetura.md](docs/4-arquitetura.md) |
 | 4 · Go-to-market | Roteiro do pitch de 5 minutos e perguntas prováveis da banca | [docs/5-pitch.md](docs/5-pitch.md) |
@@ -24,14 +24,15 @@ Os mesmos conteúdos aparecem no site, em **Documentação**, com os diagramas d
 
 ## Roteiro de teste (5 minutos)
 
-1. **Criar conta → Sou servidor.** Use o código institucional **`SECRETARIA2026`**.
+1. **Criar conta → Sou servidor.** Use o código institucional **`SECRETARIA2026`**. A primeira conta de servidor é a do **administrador**.
 2. Abra **outra aba** e crie uma **conta de aluno**. Cada aba guarda o seu próprio login.
 3. Como aluno, abra uma **Nova solicitação** com anexo. O protocolo e o prazo aparecem na hora.
 4. Na aba da secretaria, o chamado chega **sozinho**, sem recarregar. **Assuma** e use **Enviar e aguardar aluno**: o prazo pausa.
 5. No aluno, aparece o aviso. Responda. Na secretaria, **Enviar e resolver**. No aluno, **avalie** e encerre.
 6. Veja **Relatórios** (SLA, satisfação, auditoria), **Tipos e SLA** e **Usuários** (desativar conta, senha temporária).
+7. **Permissões:** peça uma conta de servidor de **outro setor** (por exemplo, TI). Ela só entra depois de aprovada em **Usuários → Servidores** e só vê os chamados do próprio setor. Ninguém troca o próprio setor ou curso.
 
-Para recomeçar: **Minha conta → Apagar todos os dados** (conta de servidor).
+Para recomeçar: **Minha conta → Apagar todos os dados** (só o administrador).
 
 ## Regras de negócio principais
 
@@ -39,14 +40,15 @@ Para recomeçar: **Minha conta → Apagar todos os dados** (conta de servidor).
 - **Máquina de estados validada no código:** `Aberto → Em análise ⇄ Aguardando aluno → Resolvido → Fechado`, ou `Cancelado`. Fechado e Cancelado são finais; o sistema recusa qualquer outra mudança.
 - **SLA pausado** enquanto o chamado aguarda o aluno.
 - **Fechamento automático** de chamados resolvidos sem confirmação em 7 dias.
+- **Permissões por setor e perfil:** cada servidor só vê e atende os chamados do seu setor; o administrador supervisiona todos, aprova novos servidores e define setores; o Registro Acadêmico gere as contas de alunos. As regras valem no ponto único de alteração (`act()`), não só na tela. Matriz completa em [docs/2-requisitos.md](docs/2-requisitos.md#matriz-de-permissões).
 - Lista completa em [docs/2-requisitos.md](docs/2-requisitos.md).
 
 ## Qualidade
 
 | Verificação | Ferramenta | Resultado |
 |---|---|---|
-| Testes de unidade das regras (SHA-256, prazos, pausa, estados, login, auditoria, indicadores) | `node:test` | 14 testes |
-| Teste de ponta a ponta: aluno e secretaria em duas abas, no computador, no celular e no modo escuro | Playwright | 120 verificações |
+| Testes de unidade das regras (SHA-256, prazos, pausa, estados, login, permissões por setor, auditoria, indicadores) | `node:test` | 21 testes |
+| Teste de ponta a ponta: aluno e dois servidores de setores diferentes em abas separadas, no computador, no celular e no modo escuro | Playwright | 153 verificações |
 | Acessibilidade WCAG 2.1 AA em todas as telas, temas claro e escuro | axe-core | 0 violações |
 
 ```bash

@@ -188,3 +188,89 @@ test('dados persistem entre recarregamentos e formato inválido é descartado', 
   assert.equal(e.ev('DB.chamados.length'), 0);
   assert.equal(e.ev('DB.tipos.length'), 10, 'volta ao catálogo padrão');
 });
+
+/* ---------------- permissões por setor e perfil (RN15 a RN21) ---------------- */
+/** Cria um servidor aprovado pelo administrador `adm`. */
+function servidorAprovado(e, adm, nome, email, siape, setor) {
+  const id = e.ev(`cadastrar({ papel: 'servidor', nome: ${JSON.stringify(nome)}, email: '${email}', siape: '${siape}', setor: ${JSON.stringify(setor)}, codigo: 'SECRETARIA2026', senha: 'abc12345', senha2: 'abc12345', termos: true }).u.id`);
+  assert.ok(e.ev(`gerirConta(usuario('${adm}'), usuario('${id}'), 'aprovar').ok`));
+  return id;
+}
+
+test('primeiro servidor vira administrador; os seguintes aguardam aprovação (RN16)', () => {
+  const e = ambiente(); const { s } = comUsuarios(e);
+  assert.equal(e.ev(`usuario('${s}').admin`), true);
+  const r = e.ev(`cadastrar({ papel: 'servidor', nome: 'Lucas Martins', email: 'lucas@ifam.edu.br', siape: '7654321', setor: 'Tecnologia da Informação', codigo: 'SECRETARIA2026', senha: 'abc12345', senha2: 'abc12345', termos: true })`);
+  assert.equal(r.pendente, true);
+  assert.equal(r.u.admin, false);
+  assert.match(e.ev(`entrar('lucas@ifam.edu.br', 'abc12345').erro`), /aguarda a aprovação/);
+  assert.ok(e.ev(`gerirConta(usuario('${s}'), usuario('${r.u.id}'), 'aprovar').ok`));
+  assert.ok(e.ev(`entrar('lucas@ifam.edu.br', 'abc12345').u`));
+});
+
+test('servidor só vê e atende chamados do próprio setor; administrador atende todos (RN15)', () => {
+  const e = ambiente(); const { a, s } = comUsuarios(e);                       // s: administrador, Registro Acadêmico
+  const ti = servidorAprovado(e, s, 'Lucas Martins', 'lucas@ifam.edu.br', '7654321', 'Tecnologia da Informação');
+  const historico = abrir(e, a, 'Histórico escolar');                            // Registro Acadêmico
+  const acesso = abrir(e, a, 'Acesso a sistemas e e-mail institucional');        // Tecnologia da Informação
+  assert.equal(e.ev(`PODE.verChamado(usuario('${ti}'), chamado('${historico}'))`), false);
+  assert.equal(e.ev(`act(chamado('${historico}'), '${ti}', 'msg', 'Posso ajudar?')`), false, 'TI não responde chamado do Registro');
+  assert.equal(e.ev(`act(chamado('${historico}'), '${ti}', 'st', 'Em análise')`), false, 'TI não muda status de chamado do Registro');
+  assert.equal(e.ev(`visiveis(usuario('${ti}')).length`), 1);
+  assert.equal(e.ev(`act(chamado('${acesso}'), '${ti}', 'st', 'Em análise')`), true);
+  assert.equal(e.ev(`visiveis(usuario('${s}')).length`), 2, 'administrador supervisiona todos os setores');
+  assert.equal(e.ev(`act(chamado('${historico}'), '${s}', 'atr', '${ti}')`), false, 'responsável precisa ser do setor do chamado');
+  assert.equal(e.ev(`act(chamado('${acesso}'), '${s}', 'atr', '${ti}')`), true);
+});
+
+test('encaminhar para outro setor tira o chamado da fila de origem (RN20)', () => {
+  const e = ambiente(); const { a, s } = comUsuarios(e);
+  const ti = servidorAprovado(e, s, 'Lucas Martins', 'lucas@ifam.edu.br', '7654321', 'Tecnologia da Informação');
+  const id = abrir(e, a, 'Acesso a sistemas e e-mail institucional');
+  e.ev(`act(chamado('${id}'), '${ti}', 'atr', '${ti}')`);
+  const tipoRA = e.ev(`DB.tipos.find(t => t.nome === 'Declaração de matrícula').id`);
+  assert.equal(e.ev(`act(chamado('${id}'), '${ti}', 'edit', { tipoId: '${tipoRA}' })`), true);
+  assert.equal(e.ev(`setorDe(chamado('${id}'))`), 'Registro Acadêmico');
+  assert.equal(e.ev(`chamado('${id}').responsavelId`), null, 'responsável de outro setor é removido');
+  assert.equal(e.ev(`PODE.verChamado(usuario('${ti}'), chamado('${id}'))`), false);
+  assert.ok(e.ev(`chamado('${id}').eventos.some(x => x.k === 'encaminhado')`));
+});
+
+test('ninguém troca o próprio curso ou setor pela conta (RN17)', () => {
+  const e = ambiente(); const { a, s } = comUsuarios(e);
+  e.ev(`atualizarConta(usuario('${a}'), { nome: 'Ana Lima', email: 'ana@x.com', curso: 'Técnico em Logística' })`);
+  e.ev(`atualizarConta(usuario('${s}'), { nome: 'Márcia Oliveira', email: 'marcia@ifam.edu.br', setor: 'Tecnologia da Informação' })`);
+  assert.equal(e.ev(`usuario('${a}').curso`), 'Engenharia de Software');
+  assert.equal(e.ev(`usuario('${s}').setor`), 'Registro Acadêmico');
+  assert.match(e.ev(`gerirConta(usuario('${s}'), usuario('${s}'), 'setor', 'Tecnologia da Informação').erro`), /própria conta/);
+});
+
+test('gestão de contas respeita o perfil (RN18)', () => {
+  const e = ambiente(); const { a, s } = comUsuarios(e);
+  const ra = servidorAprovado(e, s, 'Rita Souza', 'rita@ifam.edu.br', '1111111', 'Registro Acadêmico');
+  const ti = servidorAprovado(e, s, 'Lucas Martins', 'lucas@ifam.edu.br', '7654321', 'Tecnologia da Informação');
+  assert.ok(e.ev(`gerirConta(usuario('${ra}'), usuario('${a}'), 'curso', 'Técnico em Informática').ok`), 'Registro Acadêmico muda curso de aluno');
+  assert.match(e.ev(`gerirConta(usuario('${ti}'), usuario('${a}'), 'ativo', false).erro`), /não permite/, 'TI não desativa aluno');
+  assert.match(e.ev(`gerirConta(usuario('${ra}'), usuario('${ti}'), 'setor', 'Registro Acadêmico').erro`), /não permite/, 'só administrador mexe em servidor');
+  assert.ok(e.ev(`gerirConta(usuario('${s}'), usuario('${ti}'), 'setor', 'Coordenação de Curso').ok`));
+  assert.equal(e.ev(`usuario('${ti}').setor`), 'Coordenação de Curso');
+  assert.equal(e.ev(`PODE.verUsuarios(usuario('${ti}'))`), false);
+  assert.equal(e.ev(`PODE.gerirTipos(usuario('${ra}'))`), false, 'catálogo é só do administrador (RN19)');
+});
+
+test('balcão só registra tipos do próprio setor e aluno só mexe no que é seu', () => {
+  const e = ambiente(); const { a, s } = comUsuarios(e);
+  const ti = servidorAprovado(e, s, 'Lucas Martins', 'lucas@ifam.edu.br', '7654321', 'Tecnologia da Informação');
+  const tipoRA = e.ev(`DB.tipos.find(t => t.nome === 'Histórico escolar').id`);
+  assert.equal(e.ev(`novoChamado({ alunoId: '${a}', tipoId: '${tipoRA}', assunto: 'Pedido de balcão', descricao: 'Descrição com mais de quinze caracteres.' }, '${ti}')`), null);
+  const outro = e.ev(`cadastrar({ papel: 'aluno', nome: 'Caio Reis', email: 'caio@x.com', matricula: '2024009999', curso: 'Técnico em Informática', senha: 'abc12345', senha2: 'abc12345', termos: true }).u.id`);
+  const id = abrir(e, a);
+  assert.equal(e.ev(`act(chamado('${id}'), '${outro}', 'msg', 'Intrometido')`), false);
+  assert.equal(e.ev(`act(chamado('${id}'), '${a}', 'prio', 'Urgente')`), false, 'aluno não muda a prioridade');
+});
+
+test('banco antigo sem administrador: o servidor mais antigo assume (RN21)', () => {
+  const e = ambiente(); const { s } = comUsuarios(e);
+  e.ev(`usuario('${s}').admin = false; salvar(); carregar()`);
+  assert.equal(e.ev(`usuario('${s}').admin`), true);
+});

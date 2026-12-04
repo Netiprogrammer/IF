@@ -47,7 +47,11 @@ ${tabela(['ID', 'Requisito', 'Prioridade', 'Onde está', 'Teste'], D.rf)}
 ## Requisitos não funcionais
 ${tabela(['ID', 'Categoria', 'Descrição'], D.rnf)}
 ## Regras de negócio
-${tabela(['ID', 'Regra'], D.rn)}`);
+${tabela(['ID', 'Regra'], D.rn)}
+## Matriz de permissões
+Quem pode fazer o quê. Aplicada em \`data.js\` (PODE) e \`auth.js\` (gerirConta).
+
+${tabela(['Ação', 'Aluno', 'Servidor do setor', 'Registro Acadêmico', 'Administrador'], D.permissoes)}`);
 
 escrever('3-uml.md', `# Fase 2 · Diagramas UML
 
