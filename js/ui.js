@@ -43,6 +43,20 @@ function pbar(c) {
 }
 const avatar = (u, s) => `<span class="avatar ${u?.papel || ''}" ${s ? `style="--s:${s}px"` : ''} aria-hidden="true">${esc(initials(u?.nome))}</span>`;
 const papelTxt = u => u.papel === 'aluno' ? `Aluno · ${u.matricula}` : `${u.admin ? 'Administrador' : 'Servidor'} · ${u.setor}`;
+/** Botão pequeno para copiar um texto (ex.: o protocolo). */
+const btnCopiar = txt => `<button class="copiar nao-imprimir" type="button" data-act="copiar" data-v="${esc(txt)}" aria-label="Copiar ${esc(txt)}" title="Copiar">${ICON.copy}</button>`;
+ACT.copiar = async b => {
+  const v = b.dataset.v;
+  try { await navigator.clipboard.writeText(v); }
+  catch {                                                       // navegadores sem permissão de área de transferência
+    const t = document.createElement('textarea'); t.value = v; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.append(t); t.select();
+    try { document.execCommand('copy'); } catch { t.remove(); toast('Não foi possível copiar. Selecione o número e use Ctrl+C.', true); return; }
+    t.remove();
+  }
+  toast(`Copiado: ${v}`);
+};
+ACT.imprimir = () => { try { window.print(); } catch { toast('A impressão está bloqueada aqui. Abra o site em uma aba do navegador.', true); } };
 const emptyBox = (icon, titulo, texto, cta = '') => `<div class="empty"><div class="ill">${icon}</div><h2>${titulo}</h2><p>${texto}</p>${cta}</div>`;
 const fieldErr = name => `<span class="err" data-err="${name}" aria-live="polite"></span>`;
 function pwField(id, name, label, auto, extra = '') {
@@ -170,7 +184,11 @@ ACT['me-menu'] = () => {
     <a class="nav-a" href="#conta">${ICON.user}<span>Minha conta</span></a>
     <a class="nav-a" href="#inicio">${ICON.home}<span>Página inicial</span></a>
     <button class="nav-a" type="button" data-act="sair" style="width:100%;border:0;background:none;color:var(--red)">${ICON.logout}<span>Sair</span></button></div>`;
-  el.addEventListener('click', e => { if (e.target === el || e.target.closest('a')) { el.remove(); syncLock(); } });
+  el.addEventListener('click', e => {
+    if (e.target === el) fecharMenuConta();
+    else if (e.target.closest('a')) { el.remove(); syncLock(); }
+  });
+  history.pushState({ overlay: 'menu' }, '');
   document.body.append(el);
   syncLock();
   $('a', el).focus();
@@ -186,6 +204,11 @@ function atualizarContadores() {
       c.textContent = n;
     });
   }
+  if (typeof tituloAba === 'function') tituloAba(rotaAtual());
+}
+function fecharMenuConta() {
+  if (history.state?.overlay === 'menu') history.back();          // o popstate remove o menu
+  else { $('.sheet-menu')?.remove(); syncLock(); }
 }
 /** Página inicial de cada perfil. */
 const casa = u => u.papel === 'aluno' ? 'aluno' : 'secretaria';

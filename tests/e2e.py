@@ -32,6 +32,10 @@ async def rodar(b, URL, tag, vw, vh, esquema='light'):
         p.on('console', lambda m, n=n: erros.append(f'{tag}{n}: {m.text}') if m.type == 'error' and 'logo-ifam' not in m.text else None)
     movel = vw < 1100
 
+    async def abrir_filtros(p):                                # celular: filtros ficam atrás do botão "Filtros"
+        if await p.locator('.f-toggle').is_visible() and not await p.locator('.filters.aberto').count():
+            await p.click('.f-toggle'); await p.wait_for_timeout(100)
+
     async def fechar_folha(p):
         if movel and await p.locator('#dpanel.open').count():
             await p.click('text=Voltar à fila'); await p.wait_for_timeout(250)
@@ -131,15 +135,16 @@ async def rodar(b, URL, tag, vw, vh, esquema='light'):
     await A.click('text=Chamado de balcão'); await A.fill('#fc-s', 'Declaração de vínculo'); await A.fill('#fc-d', 'Aluna pediu no balcão uma declaração de vínculo.')
     await A.click('.mf >> text=Registrar chamado'); await A.wait_for_timeout(300)
     await fechar_folha(A)
-    await A.select_option('#f-status', ''); await A.wait_for_timeout(200)
+    await abrir_filtros(A); await A.select_option('#f-status', ''); await A.wait_for_timeout(200)
     ok('balcão na fila', await A.locator('.trow').count() == 2)
     await A.fill('#f-q', 'vínculo'); await A.wait_for_timeout(400)
     n1 = await A.locator('.trow').count()
-    await A.select_option('#f-prio', 'Urgente'); await A.wait_for_timeout(200)
+    await abrir_filtros(A); await A.select_option('#f-prio', 'Urgente'); await A.wait_for_timeout(200)
     n2 = await A.locator('.trow').count()
     ok('filtros e busca', n1 == 1 and n2 == 0)
+    ok('contador de filtros ativos', '2' in await A.inner_text('#f-ativos') if movel else True)
     await A.click('.qhead >> text=Limpar filtros'); await A.wait_for_timeout(200)
-    await A.select_option('#f-status', ''); await A.wait_for_timeout(200)
+    await abrir_filtros(A); await A.select_option('#f-status', ''); await A.wait_for_timeout(200)
     await A.locator('.trow:has-text("Declaração de vínculo")').click(); await A.wait_for_timeout(250)
     opts = await A.locator('#d-st option').all_inner_texts()
     ok('só transições válidas no status', 'Aberto' not in opts and 'Fechado' not in opts and 'Resolvido' in opts)
@@ -197,6 +202,49 @@ async def rodar(b, URL, tag, vw, vh, esquema='light'):
     await A.select_option('#fu-s', 'Registro Acadêmico'); await A.click('.mf >> text=Salvar'); await A.wait_for_timeout(300)
     await C.bring_to_front(); await C.goto(URL + '#secretaria'); await C.wait_for_timeout(400)
     ok('setor definido pelo administrador vale na hora', await C.locator('.trow').count() >= 1)
+
+    # ---------- robustez da interface (auditoria de front-end) ----------
+    await B.bring_to_front(); await B.goto(URL + '#aluno-nova'); await B.wait_for_timeout(300)
+    await B.select_option('#n-tipo', label='Histórico escolar'); await B.fill('#n-assunto', 'Teste de clique duplo')
+    await B.fill('#n-desc', 'Descrição suficiente para enviar este pedido de teste.'); await B.check('input[name=decl]')
+    antes = await B.evaluate('DB.chamados.length')
+    await B.evaluate("() => { const f = document.querySelector('form[data-form=nova]'); f.requestSubmit(); f.requestSubmit(); }")
+    await B.wait_for_timeout(400)
+    ok('clique duplo cria um chamado só', await B.evaluate('DB.chamados.length') - antes == 1)
+    id_novo = B.url.split('#chamado-')[-1]
+    await B.fill('#ra', 'Texto que o aluno ainda está escrevendo'); await B.click('h1')
+    await A.bring_to_front(); await A.goto(URL + '#secretaria'); await A.wait_for_timeout(400)
+    await abrir_filtros(A); await A.select_option('#f-status', ''); await A.wait_for_timeout(200)
+    await A.locator('.trow:has-text("clique duplo")').click(); await A.wait_for_timeout(250)
+    await A.fill('#d-txt', 'Rascunho da secretaria'); await A.click('#dpanel h2')
+    await A.evaluate("id => { act(DB.chamados.find(c => c.id === id), eu().id, 'nota', 'nota interna de teste'); salvar(); }", id_novo)
+    await B.wait_for_timeout(500)
+    ok('texto do aluno sobrevive a mudança feita em outra aba', await B.input_value('#ra') == 'Texto que o aluno ainda está escrevendo')
+    await B.evaluate("id => { act(DB.chamados.find(c => c.id === id), eu().id, 'msg', 'Mensagem enviada pelo aluno.'); salvar(); }", id_novo)
+    await A.wait_for_timeout(500)
+    ok('rascunho da secretaria sobrevive a mudança feita em outra aba', await A.input_value('#d-txt') == 'Rascunho da secretaria')
+    await fechar_folha(A); await A.locator('.trow:not(:has-text("clique duplo"))').first.click(); await A.wait_for_timeout(250)
+    await fechar_folha(A); await A.locator('.trow:has-text("clique duplo")').click(); await A.wait_for_timeout(250)
+    ok('rascunho da secretaria sobrevive à troca de chamado', await A.input_value('#d-txt') == 'Rascunho da secretaria')
+    if movel:
+        await A.go_back(); await A.wait_for_timeout(400)
+        ok('botão Voltar do celular fecha o detalhe e fica na fila', A.url.endswith('#secretaria') and await A.locator('#dpanel.open').count() == 0)
+    await fechar_folha(A)
+    await A.evaluate("""() => { const al = DB.usuarios.find(u => u.papel === 'aluno'), t = DB.tipos[0];
+        for (let i = 0; i < 130; i++) novoChamado({ alunoId: al.id, tipoId: t.id, assunto: 'Carga ' + i, descricao: 'Chamado de carga para testar a fila.' }, eu().id);
+        salvar(); render(); }""")
+    await A.wait_for_timeout(300)
+    ok('fila mostra 100 por vez', await A.locator('.trow').count() == 100 and 'de' in await A.inner_text('#lcount'))
+    await A.click('[data-act=mais-fila]'); await A.wait_for_timeout(200)
+    ok('"Mostrar mais" carrega o restante', await A.locator('.trow').count() > 100 and await A.locator('[data-act=mais-fila]').count() == 0)
+    await A.fill('#f-q', 'Carga 12'); await A.wait_for_timeout(400)
+    ok('busca encontra chamado fora da primeira página', await A.locator('.trow:has-text("Carga 12")').count() >= 1)
+    await A.fill('#f-q', ''); await A.wait_for_timeout(400)
+    ok('novo filtro volta para a primeira página', await A.locator('.trow').count() == 100)
+    await A.evaluate("() => { DB.chamados = DB.chamados.filter(c => !c.assunto.startsWith('Carga ')); salvar(); render(); }")
+    await A.goto(URL + '#chamado-' + id_novo); await A.wait_for_timeout(500)
+    ok('servidor abre link de chamado direto no painel', A.url.endswith('#secretaria') and 'clique duplo' in await A.inner_text('#dpanel'))
+    await fechar_folha(A)
 
     # ---------- documentação e persistência ----------
     await A.goto(URL + '#projeto'); await A.wait_for_timeout(300)

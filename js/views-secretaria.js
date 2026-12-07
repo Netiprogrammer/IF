@@ -9,6 +9,13 @@ const FKEY = 'solicitaif:filtros';
 const F0 = { q: '', status: 'ativos', prio: '', depto: '', tipo: '', resp: '', ord: 'prazo' };
 let F = { ...F0, ...(store.get(FKEY) || {}) };
 let sel = null, aba = 'msg';
+let filtrosAbertos = false;           // celular: filtros recolhidos atrás do botão "Filtros"
+ACT['filtros-mob'] = b => { filtrosAbertos = !filtrosAbertos; $('.filters').classList.toggle('aberto', filtrosAbertos); b.setAttribute('aria-expanded', filtrosAbertos); if (filtrosAbertos) $('#f-status')?.focus(); };
+const PAGINA_FILA = 100;                 // linhas por vez: mantém a fila rápida mesmo com milhares de chamados
+let limiteFila = PAGINA_FILA, filtroAnterior = '';
+ACT['mais-fila'] = () => { limiteFila += PAGINA_FILA; refreshSec(); };
+const rascResp = {};   // rascunho da resposta por chamado e aba (não se perde ao trocar de chamado)
+const chaveResp = () => sel + ':' + aba;
 const salvarF = () => store.set(FKEY, F);
 
 /* ---------------- fila de chamados ---------------- */
@@ -21,8 +28,8 @@ V.secretaria = () => {
     ${pageHead('Fila de chamados', adm ? `Visão de administrador: todos os setores · ${esc(u.nome)}` : `Chamados do setor <b>${esc(u.setor)}</b> · ${esc(u.nome)}`, `<button class="btn sec" type="button" data-act="csv">${ICON.download}Exportar CSV</button><button class="btn" type="button" data-act="balcao">${ICON.plus}Chamado de balcão</button>`)}
     ${vazio ? `<div class="card">${emptyBox(ICON.inbox, adm ? 'Nenhum chamado ainda' : 'Nenhum chamado do seu setor', adm ? 'Quando um aluno abrir uma solicitação, ela aparece aqui em tempo real. Você também pode registrar um atendimento feito no balcão.' : `Aqui aparecem só os pedidos de tipos do setor ${esc(u.setor)}, em tempo real. Você também pode registrar um atendimento feito no balcão.`, `<button class="btn" type="button" data-act="balcao">${ICON.plus}Registrar chamado de balcão</button>`)}</div>` : `
     <div class="kpis" id="kpis"></div>
-    <div class="filters" role="search">
-      <label class="search"><span class="sr">Buscar</span>${ICON.search}<input class="input" type="search" id="f-q" placeholder="Protocolo, aluno ou assunto" value="${esc(F.q)}"></label>
+    <div class="filters${filtrosAbertos ? ' aberto' : ''}" id="filtros" role="search">
+      <label class="search"><span class="sr">Buscar</span>${ICON.search}<input class="input" type="search" id="f-q" placeholder="Protocolo, aluno ou assunto" value="${esc(F.q)}"></label><button class="btn sec f-toggle" type="button" data-act="filtros-mob" aria-expanded="${filtrosAbertos}" aria-controls="filtros">${ICON.filtro}Filtros<span id="f-ativos"></span></button>
       <select class="input" id="f-status" aria-label="Status"><option value="ativos">Em andamento</option><option value="">Todos os status</option>${STATUS.map(s => `<option>${s}</option>`).join('')}<option value="vencidos">Prazo vencido</option><option value="risco">Prazo em risco</option></select>
       <select class="input" id="f-prio" aria-label="Prioridade"><option value="">Todas as prioridades</option>${PRIOS.map(p => `<option>${p}</option>`).join('')}</select>
       ${adm ? `<select class="input" id="f-depto" aria-label="Setor"><option value="">Todos os setores</option><option value="meu">Meu setor (${esc(u.setor)})</option>${DEPTOS.map(d => `<option>${d}</option>`).join('')}</select>` : ''}
@@ -30,7 +37,7 @@ V.secretaria = () => {
       <select class="input" id="f-resp" aria-label="Responsável"><option value="">Qualquer responsável</option><option value="eu">Atribuídos a mim</option><option value="sem">Sem responsável</option>${resps.map(s => `<option value="${s.id}">${esc(s.nome)}</option>`).join('')}</select>
     </div>
     <div class="split">
-      <section class="card" aria-label="Lista de chamados">
+      <section class="card fila" aria-label="Lista de chamados">
         <div class="qhead"><span id="lcount"></span><span class="row"><label for="f-ord">Ordenar por</label><select class="input" id="f-ord"><option value="prazo">Prazo mais próximo</option><option value="recentes">Mais recentes</option><option value="prio">Prioridade</option><option value="atualizado">Última atualização</option></select><button class="btn ghost sm" type="button" data-act="limpar-f">Limpar filtros</button></span></div>
         <div class="thead"><span>Chamado</span><span class="c-tipo">Tipo</span><span>Prioridade</span><span>Status</span><span>Prazo</span></div>
         <div id="rows"></div>
@@ -86,15 +93,21 @@ function refreshSec() {
     if (!el) { F[k] = ''; continue; }                       // filtro que o perfil não usa (ex.: setor)
     el.value = F[k]; if (el.value !== F[k]) { el.value = ''; F[k] = ''; }   // valor salvo que não vale mais
   }
+  const ativos = ['status', 'prio', 'depto', 'tipo', 'resp'].filter(k => F[k] !== F0[k]).length;
+  const fa = $('#f-ativos'); if (fa) fa.textContent = ativos ? ` · ${ativos}` : '';
   const l = filtrar();
-  $('#lcount').textContent = `${l.length} chamado${l.length === 1 ? '' : 's'}`;
-  $('#rows').innerHTML = l.length ? l.map(c => {
+  const chave = JSON.stringify(F);                       // filtro mudou → volta às primeiras 100 linhas
+  if (chave !== filtroAnterior) { limiteFila = PAGINA_FILA; filtroAnterior = chave; }
+  const mostrar = l.slice(0, limiteFila);
+  $('#lcount').textContent = l.length > mostrar.length ? `${mostrar.length} de ${l.length} chamados` : `${l.length} chamado${l.length === 1 ? '' : 's'}`;
+  $('#rows').innerHTML = l.length ? mostrar.map(c => {
     const a = pessoa(c.alunoId), t = tipo(c.tipoId), r = c.responsavelId && usuario(c.responsavelId);
     return `<button type="button" class="trow" data-act="sel" data-id="${c.id}" aria-current="${sel === c.id}">
       <span class="a"><span class="proto">${esc(c.protocolo)}</span><strong>${esc(c.assunto)}</strong><span class="sub">${esc(a.nome)} · ${r ? esc(first(r.nome)) : 'sem responsável'}</span></span>
       <span class="a c-tipo"><span class="sub" style="color:var(--ink-2)">${esc(t.nome)}</span><span class="sub">${esc(t.depto)}</span></span>
       <span class="c-prio">${prioTxt(c.prioridade)}</span><span class="c-st">${stBadge(c.status)}</span><span class="c-sla">${slaChip(c)}</span></button>`;
-  }).join('') : emptyBox(ICON.search, 'Nenhum chamado com esses filtros', 'Ajuste os filtros ou limpe todos para ver a fila completa.', `<button class="btn sec" type="button" data-act="limpar-f">Limpar filtros</button>`);
+  }).join('') + (l.length > mostrar.length ? `<div class="mais"><button class="btn sec" type="button" data-act="mais-fila">Mostrar mais ${Math.min(PAGINA_FILA, l.length - mostrar.length)} de ${l.length - mostrar.length} restantes</button></div>` : '')
+    : emptyBox(ICON.search, 'Nenhum chamado com esses filtros', 'Ajuste os filtros ou limpe todos para ver a fila completa.', `<button class="btn sec" type="button" data-act="limpar-f">Limpar filtros</button>`);
   refreshDetail();
 }
 function refreshDetail() {
@@ -112,7 +125,7 @@ function refreshDetail() {
   const encerrado = c.status === 'Fechado' || c.status === 'Cancelado';
   if (encerrado) aba = 'nota';
   p.innerHTML = `<div class="back-row"><button class="btn ghost sm" type="button" data-act="unsel">${ICON.back}Voltar à fila</button></div>
-  <div class="sb"><div class="row" style="justify-content:space-between"><span class="proto">${esc(c.protocolo)}</span>${slaChip(c)}</div>
+  <div class="sb"><div class="row" style="justify-content:space-between"><span class="row" style="gap:4px"><span class="proto">${esc(c.protocolo)}</span>${btnCopiar(c.protocolo)}</span>${slaChip(c)}</div>
     <h2>${esc(c.assunto)}</h2>
     <div class="row" style="gap:8px">${stBadge(c.status)}${prioTxt(c.prioridade)}<span class="tagx">${esc(t.nome)}</span></div></div>
   <div class="sb"><dl class="facts grid2" style="gap:14px 16px">
@@ -149,15 +162,19 @@ function refreshDetail() {
   <div class="sb"><h3 style="margin-bottom:14px">Histórico e auditoria</h3><ol class="tl">${[...c.eventos].reverse().map(evHtml).join('')}</ol></div>`;
   p.classList.add('open');
   p.scrollTop = keep;
+  const txt = $('#d-txt'); if (txt && rascResp[chaveResp()]) txt.value = rascResp[chaveResp()];
   syncLock();
 }
 ACT.sel = b => {
+  if (innerWidth <= 1100 && history.state?.overlay !== 'painel') history.pushState({ overlay: 'painel' }, '');
   sel = b.dataset.id;
   $$('.trow').forEach(r => r.setAttribute('aria-current', r.dataset.id === sel));
   refreshDetail();
   if (innerWidth <= 1100) $('.back-row button')?.focus();
 };
-ACT.unsel = () => { const id = sel; sel = null; refreshDetail(); $$('.trow').forEach(r => r.setAttribute('aria-current', 'false')); $(`.trow[data-id="${id}"]`)?.focus(); };
+ACT.unsel = () => {
+  if (history.state?.overlay === 'painel') { history.back(); return; }   // o popstate fecha o painel
+  const id = sel; sel = null; refreshDetail(); $$('.trow').forEach(r => r.setAttribute('aria-current', 'false')); $(`.trow[data-id="${id}"]`)?.focus(); };
 ACT.kpi = b => { F.status = b.dataset.v; salvarF(); refreshSec(); };
 ACT['limpar-f'] = () => { F = { ...F0 }; salvarF(); const q = $('#f-q'); if (q) q.value = ''; refreshSec(); };
 ACT.aba = b => { aba = b.dataset.v; refreshDetail(); $('#d-txt')?.focus(); };
@@ -188,6 +205,7 @@ CHANGE.push(el => {
   if (el.id === 'd-tpl' && el.value !== '') { const t = $('#d-txt'); t.value = (t.value ? t.value + '\n' : '') + RESPOSTAS[+el.value]; el.value = ''; t.focus(); }
 });
 let tq;
+INPUT.push(el => { if (el.id === 'd-txt' && sel) rascResp[chaveResp()] = el.value; });
 INPUT.push(el => { if (el.id === 'f-q') { clearTimeout(tq); tq = setTimeout(() => { F.q = el.value; salvarF(); refreshSec(); }, 150); } });
 FORMS['resp-sec'] = (f, e) => {
   const c = chamado(sel), me = eu().id, txt = f.txt.value.trim(), then = e.submitter?.dataset.then;
@@ -199,6 +217,7 @@ FORMS['resp-sec'] = (f, e) => {
     if (then) act(c, me, 'st', then);
     else if (c.status === 'Aberto') act(c, me, 'st', 'Em análise');
   }
+  delete rascResp[chaveResp()];
   salvar(); refreshSec(); toast(aba === 'nota' ? 'Nota interna salva.' : 'Resposta enviada ao aluno.');
 };
 

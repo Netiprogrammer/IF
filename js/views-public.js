@@ -127,7 +127,7 @@ V.entrar = () => {
   const rec = recentes();
   return authShell(`
     <h1>Entrar</h1><p class="sub">Use o e-mail, a matrícula (aluno) ou o SIAPE (servidor).</p>
-    ${rec.length ? `<div class="recent">${rec.map(r => `<button type="button" data-act="recente" data-ident="${esc(r.ident)}">${avatar(r, 36)}<span><b>${esc(r.nome)}</b><small>${esc(r.ident)} · ${r.papel === 'aluno' ? 'Aluno' : 'Servidor'}</small></span></button>`).join('')}</div><div class="divider">ou entre com outra conta</div>` : ''}
+    ${rec.length ? `<div class="recent" aria-label="Contas usadas neste navegador">${rec.map(r => `<div class="rec-item"><button type="button" data-act="recente" data-ident="${esc(r.ident)}">${avatar(r, 36)}<span><b>${esc(r.nome)}</b><small>${esc(r.ident)} · ${r.papel === 'aluno' ? 'Aluno' : 'Servidor'}</small></span></button><button class="icon-btn esquecer" type="button" data-act="esquecer" data-id="${r.id}" aria-label="Esquecer ${esc(r.nome)} neste navegador" title="Esquecer neste navegador">${ICON.close}</button></div>`).join('')}</div><div class="divider">ou entre com outra conta</div>` : ''}
     <form data-form="login" novalidate>
       <div class="form-err hide" id="login-err">${ICON.alert}<span></span></div>
       <div class="field"><label for="l-id">E-mail, matrícula ou SIAPE</label><input class="input" id="l-id" name="ident" autocomplete="username" required></div>
@@ -136,6 +136,10 @@ V.entrar = () => {
       <button class="btn lg block" type="submit">Entrar</button>
     </form>
     <p class="auth-alt">Ainda não tem conta? <a href="#cadastro">Criar conta</a></p>`);
+};
+ACT.esquecer = b => {         // privacidade em computador compartilhado (laboratório, biblioteca)
+  store.set(RECENT_KEY, (store.get(RECENT_KEY) || []).filter(r => r.id !== b.dataset.id));
+  render(); toast('Conta removida da lista deste navegador.');
 };
 ACT.recente = b => { $('#l-id').value = b.dataset.ident; $('#l-pw').focus(); };
 FORMS.login = f => {
@@ -183,6 +187,7 @@ function cadastroView(papel) {
 }
 V.cadastro = () => cadastroView('aluno');
 V['cadastro-servidor'] = () => cadastroView('servidor');
+INPUT.push(el => { if ((el.id === 'c-mat' || el.id === 'c-siape') && /\D/.test(el.value)) el.value = el.value.replace(/\D/g, ''); });   // só números
 INPUT.push(el => { if (el.id === 'c-pw') $('#c-meter').dataset.v = el.value ? Math.max(1, forca(el.value)) : 0; });
 FORMS.cadastro = f => {
   const d = Object.fromEntries(new FormData(f));

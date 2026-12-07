@@ -102,7 +102,7 @@ INPUT.push(el => {
   }
 });
 ACT['rm-file'] = b => { rasc.anexos.splice(+b.dataset.i, 1); salvarRasc(); $('#n-files').innerHTML = filesHtml(rasc.anexos, true); };
-ACT['limpar-rasc'] = () => { store.del(DRAFT()); render(); };
+ACT['limpar-rasc'] = () => { store.del(DRAFT()); render({ limpar: true }); };
 FORMS.nova = f => {
   const d = { tipoId: f.tipoId.value, assunto: f.assunto.value.trim(), descricao: f.descricao.value.trim() };
   const erros = {};
@@ -126,7 +126,8 @@ function viewChamado(id) {
   const pos = c.status === 'Aguardando aluno' ? 1 : etapas.indexOf(c.status);
   const evs = c.eventos.filter(e => !e.interno);
   return appShell('aluno', `
-    ${pageHead(esc(c.assunto), `<span class="proto">Protocolo ${esc(c.protocolo)}</span> · ${esc(t.nome)}`, stBadge(c.status), `<a class="crumb" href="#aluno">${ICON.back}Meus chamados</a>`)}
+    <div class="so-impressao"><b>SolicitaIF · Comprovante de solicitação</b><span>IFAM · Campus Manaus Zona Leste · emitido em ${dt(Date.now())}</span></div>
+    ${pageHead(esc(c.assunto), `<span class="proto">Protocolo ${esc(c.protocolo)}</span>${btnCopiar(c.protocolo)} · ${esc(t.nome)} · ${esc(u.nome)}, matrícula ${esc(u.matricula)}`, `${stBadge(c.status)}<button class="btn sec sm nao-imprimir" type="button" data-act="imprimir">${ICON.file}Imprimir comprovante</button>`, `<a class="crumb" href="#aluno">${ICON.back}Meus chamados</a>`)}
     ${c.status === 'Cancelado' ? '' : `<div class="track">${etapas.map((s, i) => `<div class="${i < pos || (i === pos && i === 3) ? 'on' : ''} ${i === pos && i < 3 ? 'cur on' : ''}"><i>${i === pos && i < 3 ? ICON.dot : ICON.check}</i>${i === 1 && c.status === 'Aguardando aluno' ? 'Aguardando você' : s}</div>`).join('')}</div>`}
     ${c.status === 'Aguardando aluno' ? `<div class="note warn">${ICON.alert}<p><b>A secretaria precisa de uma resposta sua.</b> Leia a última mensagem e responda abaixo. O prazo da secretaria fica pausado até você responder.</p></div>` : ''}
     <div class="dgrid">
@@ -191,7 +192,7 @@ FORMS['resp-aluno'] = f => {
   if (arq) act(c, eu().id, 'anexo', { nome: arq.name, tam: arq.size });
   if (txt) act(c, eu().id, 'msg', txt);
   if (c.status === 'Aguardando aluno') act(c, null, 'st', 'Em análise');
-  salvar(); render(); toast('Mensagem enviada à secretaria.');
+  salvar(); render({ limpar: true }); toast('Mensagem enviada à secretaria.');
 };
 
 /* ---------------- minha conta (aluno e servidor) ---------------- */

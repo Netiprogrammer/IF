@@ -48,7 +48,7 @@ Para recomeçar: **Minha conta → Apagar todos os dados** (só o administrador)
 | Verificação | Ferramenta | Resultado |
 |---|---|---|
 | Testes de unidade das regras (SHA-256, prazos, pausa, estados, login, permissões por setor, auditoria, indicadores) | `node:test` | 21 testes |
-| Teste de ponta a ponta: aluno e dois servidores de setores diferentes em abas separadas, no computador, no celular e no modo escuro | Playwright | 153 verificações |
+| Teste de ponta a ponta: aluno e dois servidores de setores diferentes em abas separadas, no computador, no celular e no modo escuro, incluindo clique duplo, textos preservados entre abas, botão Voltar do celular e fila com mais de 100 chamados | Playwright | 187 verificações |
 | Acessibilidade WCAG 2.1 AA em todas as telas, temas claro e escuro | axe-core | 0 violações |
 
 ```bash

@@ -2,7 +2,7 @@
    Estratégia "rede primeiro": online, o site sempre vem atualizado; sem
    internet, usa a última cópia guardada. Assim nunca fica preso numa versão velha. */
 'use strict';
-const CACHE = 'solicitaif-v6';
+const CACHE = 'solicitaif-v7';
 const ARQUIVOS = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './js/core.js', './js/data.js', './js/auth.js', './js/ui.js', './js/views-public.js',
