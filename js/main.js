@@ -8,7 +8,7 @@
 const ROTAS_ALUNO = ['aluno', 'aluno-nova'];
 const ROTAS_SERVIDOR = ['secretaria', 'relatorios', 'tipos', 'usuarios'];
 const TITULOS = {
-  inicio: 'SolicitaIF — Solicitações Discentes', entrar: 'Entrar', cadastro: 'Criar conta', 'cadastro-servidor': 'Criar conta de servidor',
+  inicio: 'SolicitaIF — solicitações acadêmicas com protocolo e prazo', entrar: 'Entrar', cadastro: 'Criar conta', 'cadastro-servidor': 'Criar conta de servidor',
   aluno: 'Meus chamados', 'aluno-nova': 'Nova solicitação', conta: 'Minha conta',
   secretaria: 'Fila de chamados', relatorios: 'Relatórios', tipos: 'Tipos e SLA', usuarios: 'Usuários', projeto: 'Documentação do projeto'
 };

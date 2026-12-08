@@ -125,9 +125,10 @@ function publicShell(content) {
   const u = eu();
   return `<header class="site-head"><div class="in">${brand()}
     <nav class="site-nav" aria-label="Seções">
+      <button type="button" data-act="scroll" data-to="pedidos">O que pedir</button>
       <button type="button" data-act="scroll" data-to="como">Como funciona</button>
-      <button type="button" data-act="scroll" data-to="requisitos">Requisitos</button>
       <button type="button" data-act="scroll" data-to="professor">Roteiro de teste</button>
+      <button type="button" data-act="scroll" data-to="duvidas">Dúvidas</button>
       <button type="button" data-go="projeto">Documentação</button>
     </nav>
     <div class="act">${u ? `<a class="btn" href="#${casa(u)}">Ir para o ${u.papel === 'aluno' ? 'portal' : 'painel'} ${ICON.arrow}</a>`

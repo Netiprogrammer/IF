@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<!-- Modelo da imagem de compartilhamento (assets/og.jpg, 1200×630).
+     Gerar de novo: python3 tools/gerar-og.py -->
+<head>
+<meta charset="utf-8">
+<style>
+@font-face{font-family:"PJS";src:url(../fonts/plus-jakarta-sans-latin-800-normal.woff2) format("woff2");font-weight:800}
+@font-face{font-family:"PJS";src:url(../fonts/plus-jakarta-sans-latin-600-normal.woff2) format("woff2");font-weight:600}
+@font-face{font-family:"PJS";src:url(../fonts/plus-jakarta-sans-latin-500-normal.woff2) format("woff2");font-weight:500}
+*{box-sizing:border-box;margin:0}
+body{width:1200px;height:630px;font-family:PJS,sans-serif;background:#0d2a17;color:#fff;overflow:hidden;position:relative}
+body::before{content:"";position:absolute;width:900px;height:900px;left:-260px;bottom:-520px;background:radial-gradient(closest-side,rgb(63 185 80 / .35),transparent)}
+body::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgb(255 255 255 / .07) 1px,transparent 1px);background-size:22px 22px;mask-image:linear-gradient(90deg,transparent 40%,#000)}
+.wrap{position:relative;z-index:1;display:grid;grid-template-columns:1fr 430px;gap:48px;align-items:center;height:100%;padding:0 72px}
+.brand{display:flex;align-items:center;gap:14px;margin-bottom:34px}
+.brand svg{width:56px;height:56px}
+.brand b{font-size:32px;font-weight:800;letter-spacing:-.02em}
+.brand b i{font-style:normal;color:#6fd47e}
+h1{font-size:60px;line-height:1.04;font-weight:800;letter-spacing:-.035em}
+p{margin-top:24px;font-size:24px;line-height:1.4;color:#b8d6c0;font-weight:500}
+.tag{display:inline-block;margin-top:30px;font-size:19px;font-weight:600;color:#d5eadb;border:1px solid rgb(255 255 255 / .22);border-radius:999px;padding:8px 18px}
+.card{background:#fff;color:#14201a;border-radius:22px;padding:28px;box-shadow:0 30px 60px rgb(0 0 0 / .35)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.proto{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:17px;color:#5d6b63}
+.st{font-size:15px;font-weight:700;color:#1d4ed8;background:#e8efff;border-radius:999px;padding:5px 12px}
+.card h2{font-size:27px;line-height:1.2;margin:12px 0 18px;letter-spacing:-.02em}
+.meta{display:grid;gap:12px;font-size:18px;font-weight:600}
+.meta span{display:flex;align-items:center;gap:10px}
+.ok{color:#1a6b2d}
+.dot{width:10px;height:10px;border-radius:50%;background:#238438;flex:none}
+.bar{height:8px;border-radius:99px;background:#e6ece8;margin-top:22px;overflow:hidden}
+.bar i{display:block;width:28%;height:100%;background:#238438;border-radius:99px}
+.toast{margin-top:16px;background:#14251b;border:1px solid rgb(255 255 255 / .14);border-radius:16px;padding:14px 18px;font-size:18px;color:#d5eadb;display:flex;gap:12px;align-items:center}
+.toast b{color:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <div class="brand"><svg viewBox="0 0 48 48"><path fill="#3fb950" d="M12 11h24a8 8 0 0 1 8 8v3.4a3.6 3.6 0 0 0 0 7.2V33a8 8 0 0 1-8 8H12a8 8 0 0 1-8-8v-3.4a3.6 3.6 0 0 0 0-7.2V19a8 8 0 0 1 8-8z"/><path d="m15.5 26.5 5.5 5.5 11.5-12" fill="none" stroke="#0d2a17" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="39.5" cy="11.5" r="5.2" fill="#e5484d" stroke="#0d2a17" stroke-width="2.4"/></svg><b>Solicita<i>IF</i></b></div>
+    <h1>Solicitações acadêmicas com protocolo, prazo e zero fila.</h1>
+    <p>Portal do aluno e painel da secretaria, com prazo em dias úteis.</p>
+    <span class="tag">Desafio 4 · IFAM Campus Manaus Zona Leste</span>
+  </div>
+  <div>
+    <div class="card">
+      <div class="row"><span class="proto">2026.00042</span><span class="st">● Em análise</span></div>
+      <h2>Histórico escolar para estágio</h2>
+      <div class="meta">
+        <span class="ok"><span class="dot"></span>Resposta até 3 dias úteis</span>
+        <span>Registro Acadêmico · responsável definido</span>
+      </div>
+      <div class="bar"><i></i></div>
+    </div>
+    <div class="toast">✓ <span><b>A secretaria respondeu</b> · agora mesmo</span></div>
+  </div>
+</div>
+</body>
+</html>

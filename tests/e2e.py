@@ -40,6 +40,17 @@ async def rodar(b, URL, tag, vw, vh, esquema='light'):
         if movel and await p.locator('#dpanel.open').count():
             await p.click('text=Voltar à fila'); await p.wait_for_timeout(250)
 
+    # ---------- página inicial ----------
+    await A.goto(URL + '#inicio'); await A.wait_for_timeout(400)
+    ok('home: catálogo mostra todos os tipos ativos', await A.locator('.cat-i').count() == await A.evaluate('DB.tipos.filter(t => t.ativo).length'))
+    await A.click('.hero >> text=Testar em 5 minutos'); await A.wait_for_timeout(900)
+    ok('home: botão principal leva ao roteiro de teste', await A.evaluate("(() => { const r = document.getElementById('professor').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; })()"))
+    await A.locator('#duvidas summary').first.click(); await A.wait_for_timeout(100)
+    ok('home: dúvidas abrem e fecham', await A.locator('#duvidas details[open]').count() == 1)
+    og = await A.get_attribute('meta[property="og:image"]', 'content')
+    ok('home: prévia de link com imagem 1200×630', og.endswith('/assets/og.jpg') and os.path.exists(os.path.join(RAIZ, 'assets', 'og.jpg')))
+    ok('home: título com menos de 60 caracteres', len(await A.title()) < 60)
+
     # ---------- cadastro de servidor ----------
     await A.goto(URL + '#cadastro-servidor'); await A.wait_for_timeout(400)
     await A.click('form button[type=submit]'); await A.wait_for_timeout(150)

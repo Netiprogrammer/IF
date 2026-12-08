@@ -7,6 +7,8 @@
 'use strict';
 
 const DOC = {
+  /* Resultado dos testes (README e página inicial). Atualize ao mudar a suíte: npm test · tests/e2e.py · tests/acessibilidade.py */
+  qualidade: { unidade: 27, e2e: 245, axe: 0 },
   /* ---------- Fase 1 · Ideação e validação ---------- */
   problema: 'Na secretaria acadêmica do campus, pedidos como declarações, históricos, revisões de nota e trancamentos dependem de atendimento presencial, formulários em papel e controle manual. Isso gera filas, perda de documentos entre setores, falta de prazo conhecido e insatisfação dos alunos.',
   proposta: 'Um sistema web de autoatendimento em que cada pedido vira um chamado com protocolo, responsável e prazo (SLA), acompanhado pelo aluno em tempo real e gerido pela secretaria em um painel com indicadores.',
