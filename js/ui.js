@@ -79,7 +79,7 @@ function showErrors(form, erros = {}) {
 /** Linha que rola na horizontal: esmaece a borda direita enquanto houver conteúdo escondido. */
 function marcarRolagem(el) {
   if (!el) return;
-  const atualizar = () => { el.classList.toggle('rola', el.scrollWidth > el.clientWidth + 1); el.classList.toggle('fim', el.scrollLeft + el.clientWidth >= el.scrollWidth - 2); };
+  const atualizar = () => { el.classList.toggle('rola', el.scrollWidth > el.clientWidth + 1); el.classList.toggle('rolagem-fim', el.scrollLeft + el.clientWidth >= el.scrollWidth - 2); };
   atualizar();
   if (!el.dataset.rola) { el.dataset.rola = '1'; el.addEventListener('scroll', atualizar, { passive: true }); addEventListener('resize', atualizar); }
 }

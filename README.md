@@ -95,7 +95,7 @@ sw.js                      service worker (funciona sem internet)
 docs/                      entregáveis das fases (gerados por tools/gerar-docs.js)
 tests/                     unidade, ponta a ponta e acessibilidade
 vendor/                    Mermaid (diagramas UML), carregado só na aba de UML
-fonts/ · assets/           fonte Plus Jakarta Sans (SIL OFL), logo e ícones
+fonts/ · assets/           fonte Open Sans (SIL OFL, a da marca IF), logo e ícones
 ```
 
 Decisões explicadas em [docs/4-arquitetura.md](docs/4-arquitetura.md): SPA sem framework, scripts clássicos (funciona até abrindo o arquivo direto), rotas por hash, sessão por aba e um único ponto de alteração dos chamados (`act()`), que valida as regras e grava a auditoria.

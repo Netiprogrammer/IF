@@ -7,11 +7,16 @@ componentes novos sem atualizar este documento.
 
 ## 1. Tema e atmosfera
 
-Serviço público, não startup. O SolicitaIF é a secretaria acadêmica de um instituto federal
-no celular do aluno: precisa parecer **oficial, calmo e confiável**, com a identidade verde do
-Instituto Federal. A metáfora é o **comprovante de protocolo** (o tíquete que o aluno leva do
-balcão), que aparece na marca e no destaque da página inicial. Nada de efeito decorativo: a
-informação (protocolo, prazo, etapa) é o visual.
+Sistema do campus, não aplicativo de startup. O SolicitaIF é a secretaria acadêmica de um
+instituto federal no celular do aluno: precisa parecer **oficial, calmo e confiável**. A base é o
+**Manual de Aplicação da Marca Instituto Federal** (Setec/MEC, 3ª edição, 2015): verde
+`#2f9e41`, vermelho `#cd191e`, preto e a família **Open Sans**. A metáfora é o **comprovante de
+protocolo** (o tíquete que o aluno leva do balcão), que aparece na marca e no destaque da página
+inicial. Nada de efeito decorativo: a informação (protocolo, prazo, etapa) é o visual.
+
+O que deixava o site com "cara de IA" e não deve voltar: fundo quase preto com um verde neon,
+cartões todos iguais com sombra suave, etiquetas em pílula com bolinha, número em fonte de
+código, vidro fosco no cabeçalho, botão que encolhe ao clicar e janelas que "pulam".
 
 ## 2. Cores
 
@@ -19,30 +24,37 @@ Todas as cores têm versão clara e escura (`light-dark()`); use sempre os token
 
 | Token | Claro | Escuro | Uso |
 |---|---|---|---|
-| `--bg` | `#f6f8f7` | `#0a0f0c` | fundo da página |
-| `--surface` | `#ffffff` | `#111814` | painéis, tabelas, comprovante |
-| `--ink` | `#0f1c15` | `#e9efeb` | texto principal |
-| `--ink-2` | `#35443b` | `#c2cdc6` | texto de apoio |
-| `--mut` | `#5d6d64` | `#8d9c93` | rótulos, metadados |
-| `--line` / `--line-2` | `#e3e9e5` / `#d2dad5` | `#1f2a23` / `#2b3931` | filetes e bordas |
-| `--brand-600` | `#238438` | `#4cc35d` | botão principal, marcadores |
-| `--brand-700` | `#1a6b2d` | `#6fd47e` | links, prazo, texto verde |
-| `--brand-900` | `#0c3518` | `#0c3518` | faixas escuras (roteiro, convite final) |
-| `--red` | `#cd191e` | `#ff6b66` | erro, prazo vencido, o ponto vermelho da marca |
+| `--bg` | `#f1f3f1` | `#181b19` | fundo da página (cinza neutro; escuro é grafite, não preto) |
+| `--surface` | `#ffffff` | `#202421` | painéis, tabelas, comprovante |
+| `--ink` | `#1d211f` | `#e6e9e7` | texto principal |
+| `--ink-2` | `#3b423e` | `#c3c9c5` | texto de apoio |
+| `--mut` | `#5c635f` | `#9aa39e` | rótulos, metadados |
+| `--line` / `--line-2` | `#dde1de` / `#c5ccc7` | `#323834` / `#414843` | filetes e bordas |
+| `--brand` | `#2f9e41` | `#5cae68` | verde IF: barras, marcadores, ícone ativo |
+| `--brand-600` | `#238438` | `#6cbb77` | botão principal, item ativo do menu, foco |
+| `--brand-700` | `#1a6b2d` | `#8fcf98` | links, prazo, texto verde |
+| `--brand-900` | `#14451f` | `#14451f` | faixas escuras (roteiro, rodapé) |
+| `--red` | `#cd191e` | `#f0716c` | erro, prazo vencido, o ponto vermelho da marca |
+
+O verde da marca (`#2f9e41`) com texto branco tem contraste de 3,5:1, abaixo do mínimo para texto
+pequeno; por isso o botão usa `--brand-600`. O tema segue o modo do sistema (claro ou escuro).
 
 Cores de status (badges): azul = Aberto, verde-azulado = Em análise, âmbar = Aguardando aluno,
 verde = Resolvido, cinza = Fechado/Cancelado. Contraste mínimo de 4,5:1 (WCAG 2.1 AA),
 verificado pelo `tests/acessibilidade.py` nos dois temas.
 
-**Nunca:** violeta ou lilás; gradientes decorativos; brilhos radiais ("glow") atrás de cards.
+**Nunca:** violeta ou lilás; gradientes (nem no avatar); brilhos ("glow") atrás de cards ou em
+volta de campo com foco; vidro fosco (`backdrop-filter`).
 
 ## 3. Tipografia
 
-- **Plus Jakarta Sans** (400 a 800), hospedada em `fonts/`: interface e títulos.
-- **Monoespaçada do sistema** (`--mono`): só para dados que são códigos (protocolo, código de
-  servidor). Nunca para rótulos.
-- Títulos: peso 800, espaçamento negativo (`-0.035em` no h1). Corpo: 15–16 px, altura de linha
-  1,5–1,6, linhas com menos de 80 caracteres.
+- **Open Sans** (400, 500, 600 e 700), hospedada em `fonts/` (SIL OFL): a família do nome
+  "Instituto Federal" na marca, liberada pelo manual para todos os textos complementares.
+- Números de protocolo na própria Open Sans, peso 600, com algarismos de largura fixa
+  (`tabular-nums`). **Monoespaçada** (`--mono`) só para código de verdade (código de servidor,
+  diagramas).
+- Títulos: peso 700, quase sem aperto entre letras (`-0.01em` a `-0.02em`). Corpo: 15 px, altura
+  de linha 1,6, linhas com menos de 80 caracteres.
 - Texto em **sentence case**. Nada de CAIXA-ALTA em rótulos, nem de uma palavra do título
   destacada em outra cor.
 
@@ -54,10 +66,16 @@ verificado pelo `tests/acessibilidade.py` nos dois temas.
   linha vira um bloco com o rótulo da coluna.
 - **Cards** só dentro do sistema (fila, KPIs, painéis), onde agrupam coisas que se clicam.
   Na página inicial, prefira texto, filetes e tabelas.
-- **Badges de status** (`stBadge`) e **chips de prazo** (`slaChip`): a mesma forma no sistema todo.
+- **Badges de status** (`stBadge`): retangulares (raio 4 px), fundo claro da cor do status, sem
+  bolinha. **Chips de prazo** (`slaChip`): ícone + texto. A mesma forma no sistema todo.
 - **Comprovante** (`.bilhete`): a peça de destaque. Recortes laterais na linha do picote,
-  protocolo em monoespaçada grande, prazo em verde. Usado uma vez por página.
+  protocolo grande em Open Sans, prazo em verde. Usado uma vez por página.
 - **Formulários:** rótulo visível, erro embaixo do campo (`aria-invalid` + `aria-describedby`).
+  Foco é contorno sólido de 2 px (`--brand-600`), sem halo.
+- **Listas de seleção** (`select.input`): no Chrome e no Edge a lista aberta é desenhada pelo site
+  (`appearance: base-select`), com as cores do tema. Os outros navegadores usam a lista nativa.
+- **Metadados:** separe itens com espaço ou vírgula. O "·" só entre dados curtos de uma linha
+  (aluno · tipo · responsável), nunca começando linha.
 
 ## 5. Layout
 
@@ -70,19 +88,21 @@ verificado pelo `tests/acessibilidade.py` nos dois temas.
 - Conteúdo alinhado à esquerda, largura máxima de 1200 px, margens laterais iguais.
 - Uma ideia por seção; o título (h2) nomeia a coisa, sem rótulo pequeno em cima ("eyebrow").
 - Seções alternam `--bg` e `--surface`; separação por filete, não por sombra.
-- Raio: 20 px no comprovante, 14 px em painéis, 10 px em botões e campos.
+- Raio: 8 px em painéis, janelas e comprovante (`--r`), 6 px em botões e campos (`--r-sm`),
+  4 px em etiquetas (`--r-xs`). Pílula (999 px) só nos contadores vermelhos.
+- Sombra só no que flutua sobre a página (janela, lista aberta, aviso). Painéis têm só borda.
 - Mobile primeiro: tudo funciona em 360 px; alvos de toque com 44 px (40 px em controles densos).
 
 ## 6. Movimento
 
-Base: *design-motion-principles* (Emil Kowalski, Jakub Krehel, Jhey Tompkins).
+Sistema de trabalho responde na hora. Só se move o que mostra para onde algo foi:
 
-- Curvas: `--ease-out: cubic-bezier(.23,1,.32,1)` para quase tudo; nada de `ease` padrão.
-- Durações: `--t-fast` 140 ms (hover), `--t` 220 ms (abrir/fechar); saída mais curta que a entrada.
-- Botão pressionado: `scale(.97)`.
-- Movimento só responde à pessoa (abrir, fechar, confirmar). A única animação automática é a
-  entrada do comprovante na página inicial, uma vez por carregamento.
-- **Nunca:** fade-in ao rolar a página, loops infinitos decorativos, parallax, inclinação (tilt).
+- Painel do chamado deslizando no celular, menu inferior subindo, pergunta frequente abrindo
+  (`--t` 220 ms, `--ease-out`).
+- Janela e aviso aparecem e somem só com opacidade (120 ms / 100 ms), sem escala nem salto.
+- Hover troca cor na hora, sem transição. Botão não encolhe ao clicar.
+- Nenhuma animação automática ao carregar a página.
+- **Nunca:** fade-in ao rolar a página, loops decorativos, parallax, inclinação (tilt).
 - Tudo para com `prefers-reduced-motion: reduce`.
 
 ## 7. Texto
@@ -98,6 +118,7 @@ Base: *design-motion-principles* (Emil Kowalski, Jakub Krehel, Jhey Tompkins).
 1. Usa só tokens de cor, fonte e raio deste arquivo?
 2. Funciona em 360 px, 768 px e 1440 px, claro e escuro, sem rolagem lateral?
 3. Navega só pelo teclado, com foco visível? `npm run test:a11y` sem violações?
-4. Algum rótulo em CAIXA-ALTA, seta no botão, glow, loop ou fade ao rolar? Remova.
+4. Algum rótulo em CAIXA-ALTA, seta no botão, glow, gradiente, sombra em painel, loop ou fade
+   ao rolar? Remova.
 5. Algum `style="…"` novo no HTML? Use os componentes e a escala de espaçamento.
 6. Os testes passam? (`npm test` e `python3 tests/e2e.py`)

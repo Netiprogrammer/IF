@@ -10,7 +10,6 @@ const V = {};   // rotas → função que devolve o HTML da página
 /* Página inicial. A peça de destaque é o comprovante de protocolo (o que o aluno leva do balcão, e a forma
    da marca), calculado ao vivo: próximo protocolo real e data de resposta pelo calendário de dias úteis.
    O resto é quieto: tabela onde o conteúdo é tabela, lista onde é lista, sem rótulos acima dos títulos. */
-let heroAnimado = false;   // a entrada do comprovante acontece uma vez por carregamento, não a cada atualização da tela
 const fmtPrazoLongo = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 function bilheteHtml() {
   const t = DB.tipos.find(x => x.ativo && x.nome === 'Histórico escolar') || DB.tipos.find(x => x.ativo);
@@ -19,8 +18,7 @@ function bilheteHtml() {
   const proto = new Date(agora).getFullYear() + '.' + String(DB.seq + 1).padStart(5, '0');
   const nota = hoje ? `Hoje não há expediente (${motivoCurto(hoje)}), então os ${slaTxt(t.slaH)} começam a contar no próximo dia útil.`
     : `São ${slaTxt(t.slaH)}, contados a partir de agora.`;
-  const anima = !heroAnimado; heroAnimado = true;
-  return `<aside class="bilhete${anima ? ' entra' : ''}" aria-label="Exemplo de comprovante, calculado agora">
+  return `<aside class="bilhete" aria-label="Exemplo de comprovante, calculado agora">
     <div class="b-topo">${MARCA}<span>Comprovante de solicitação</span></div>
     <div class="b-proto"><span>Protocolo</span><b>${proto}</b></div>
     <dl class="b-dados"><div><dt>Pedido</dt><dd>${esc(t.nome)}</dd></div><div><dt>Setor</dt><dd>${esc(t.depto)}</dd></div></dl>

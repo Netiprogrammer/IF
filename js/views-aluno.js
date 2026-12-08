@@ -34,9 +34,9 @@ function alunoLista(meus) {
   if (!l.length) return `<div class="card">${emptyBox(ICON.search, 'Nada encontrado', 'Nenhum chamado corresponde a este filtro.')}</div>`;
   const u = eu(), m = vistos(u);
   return l.map(c => `<a class="tcard${naoLido(c, u, m) ? ' tem-novo' : ''}" href="#chamado-${c.id}">
-    <div><div class="tt"><span class="proto">${esc(c.protocolo)}</span><span>·</span><span>${esc(tipo(c.tipoId).nome)}</span>${naoLido(c, u, m) ? '<span class="novo">Novidade</span>' : ''}</div>
+    <div><div class="tt"><span class="proto">${esc(c.protocolo)}</span><span>${esc(tipo(c.tipoId).nome)}</span>${naoLido(c, u, m) ? '<span class="novo">Novidade</span>' : ''}</div>
       <h2>${esc(c.assunto)}</h2>
-      <div class="meta">Aberto em ${dia(c.criadoEm)} · atualizado ${rel(c.atualizadoEm)}</div></div>
+      <div class="meta">Aberto em ${dia(c.criadoEm)}, atualizado ${rel(c.atualizadoEm)}</div></div>
     <div class="side-r">${stBadge(c.status)}${FINAL.has(c.status) ? '' : pbar(c)}<span class="meta">${c.status === 'Cancelado' ? '' : c.resolvidoEm ? 'Concluído em ' + dia(c.resolvidoEm) : c.pausaDesde ? 'Prazo pausado' : 'Resposta até ' + dt(prazoEf(c))}</span></div></a>`).join('');
 }
 ACT.faluno = b => { fAluno = b.dataset.v; render(); };
@@ -130,7 +130,7 @@ function viewChamado(id) {
   const evs = c.eventos.filter(e => !e.interno && !['atribuicao', 'prioridade', 'edicao'].includes(e.k));
   return appShell('aluno', `
     <div class="so-impressao"><b>SolicitaIF · Comprovante de solicitação</b><span>IFAM · Campus Manaus Zona Leste · emitido em ${dt(Date.now())}</span><span>Aluno: ${esc(u.nome)} · matrícula ${esc(u.matricula)}</span></div>
-    ${pageHead(esc(c.assunto), `<span class="proto">Protocolo ${esc(c.protocolo)}</span>${btnCopiar(c.protocolo)} · ${esc(t.nome)}`, `${stBadge(c.status)}<button class="btn sec sm nao-imprimir" type="button" data-act="imprimir">${ICON.file}Imprimir comprovante</button>`, `<a class="crumb" href="#aluno">${ICON.back}Meus chamados</a>`)}
+    ${pageHead(esc(c.assunto), `<span class="ph-meta"><span class="nowrap"><span class="proto">Protocolo ${esc(c.protocolo)}</span>${btnCopiar(c.protocolo)}</span><span>${esc(t.nome)}</span></span>`, `${stBadge(c.status)}<button class="btn sec sm nao-imprimir" type="button" data-act="imprimir">${ICON.file}Imprimir comprovante</button>`, `<a class="crumb" href="#aluno">${ICON.back}Meus chamados</a>`)}
     ${c.status === 'Cancelado' ? '' : `<div class="track">${etapas.map((s, i) => `<div class="${i < pos || (i === pos && i === 3) ? 'on' : ''} ${i === pos && i < 3 ? 'cur on' : ''}"><i>${i === pos && i < 3 ? ICON.dot : ICON.check}</i>${i === 1 && c.status === 'Aguardando aluno' ? 'Aguardando você' : s}</div>`).join('')}</div>`}
     ${c.status === 'Aguardando aluno' ? `<div class="note warn">${ICON.alert}<p><b>A secretaria precisa de uma resposta sua.</b> Leia a última mensagem e responda abaixo. O prazo da secretaria fica pausado até você responder.</p></div>` : ''}
     <div class="dgrid">

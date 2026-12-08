@@ -387,7 +387,7 @@ function desenharUML() {
   $$('.mermaid-box').forEach(b => b.classList.add('carregando'));
   mermaidPronto.then(() => {
     const escuro = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
-    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: escuro ? 'dark' : 'base', fontFamily: 'Jakarta, system-ui, sans-serif',
+    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: escuro ? 'dark' : 'base', fontFamily: '"Open Sans", system-ui, sans-serif',
       themeVariables: escuro ? {} : { primaryColor: '#edf7ef', primaryBorderColor: '#2f9e41', primaryTextColor: '#0f1c15', lineColor: '#5d6d64', secondaryColor: '#f2f5f3', tertiaryColor: '#ffffff' } });
     return mermaid.run({ querySelector: '.mermaid' });
   }).catch(() => {
