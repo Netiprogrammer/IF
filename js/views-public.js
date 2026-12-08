@@ -7,70 +7,74 @@
 const V = {};   // rotas → função que devolve o HTML da página
 
 /* ---------------- página inicial ---------------- */
-/* Página inicial. Ordem pensada para quem chega pelo link (professor, aluno ou servidor):
-   1. hero: o que é e o próximo passo · 2. problema: por que existe · 3. o que dá para pedir
-   4. como funciona · 5. requisitos com prova verificável · 6. roteiro de teste · 7. roadmap
-   8. dúvidas (objeções respondidas) · 9. convite final. */
+/* Página inicial. A peça de destaque é o comprovante de protocolo (o que o aluno leva do balcão, e a forma
+   da marca), calculado ao vivo: próximo protocolo real e data de resposta pelo calendário de dias úteis.
+   O resto é quieto: tabela onde o conteúdo é tabela, lista onde é lista, sem rótulos acima dos títulos. */
+let heroAnimado = false;   // a entrada do comprovante acontece uma vez por carregamento, não a cada atualização da tela
+const fmtPrazoLongo = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+function bilheteHtml() {
+  const t = DB.tipos.find(x => x.ativo && x.nome === 'Histórico escolar') || DB.tipos.find(x => x.ativo);
+  if (!t) return '';
+  const agora = Date.now(), prazo = somarUteis(agora, t.slaH * H), hoje = semExpediente(new Date(agora));
+  const proto = new Date(agora).getFullYear() + '.' + String(DB.seq + 1).padStart(5, '0');
+  const motivo = hoje.replace(/\s*\(.*\)$/, '');                     // "Nossa Senhora da Conceição (Manaus)" → sem o parêntese
+  const nota = hoje ? `Hoje não há expediente (${/^(Sábado|Domingo)$/.test(motivo) ? motivo.toLowerCase() : motivo}), então os ${slaTxt(t.slaH)} começam a contar no próximo dia útil.`
+    : `São ${slaTxt(t.slaH)}, contados a partir de agora.`;
+  const anima = !heroAnimado; heroAnimado = true;
+  return `<aside class="bilhete${anima ? ' entra' : ''}" aria-label="Exemplo de comprovante, calculado agora">
+    <div class="b-topo">${MARCA}<span>Comprovante de solicitação</span></div>
+    <div class="b-proto"><span>Protocolo</span><b>${proto}</b></div>
+    <dl class="b-dados"><div><dt>Pedido</dt><dd>${esc(t.nome)}</dd></div><div><dt>Setor</dt><dd>${esc(t.depto)}</dd></div></dl>
+    <div class="b-corte" aria-hidden="true"></div>
+    <div class="b-prazo"><span>Resposta até</span><b>${fmtPrazoLongo.format(prazo)}</b><p>${esc(nota)}</p></div>
+    <ol class="b-etapas" aria-label="Etapas"><li class="on" aria-current="step">Aberto</li><li>Em análise</li><li>Resolvido</li></ol>
+  </aside>`;
+}
 V.inicio = () => {
   const u = eu();
-  const ctas = u
-    ? `<a class="btn lg" href="#${casa(u)}">Ir para o ${u.papel === 'aluno' ? 'portal do aluno' : 'painel da secretaria'} ${ICON.arrow}</a>`
-    : `<button class="btn lg" type="button" data-act="scroll" data-to="professor">Testar em 5 minutos ${ICON.arrow}</button><a class="btn sec lg" href="#entrar">Entrar</a>`;
+  const irPara = u ? `<a class="btn lg" href="#${casa(u)}">Ir para o ${u.papel === 'aluno' ? 'portal do aluno' : 'painel da secretaria'}</a>` : '';
+  const ctas = u ? irPara : `<button class="btn lg" type="button" data-act="scroll" data-to="professor">Testar em 5 minutos</button><a class="btn sec lg" href="#entrar">Entrar</a>`;
   const tipos = DB.tipos.filter(t => t.ativo);
   const ctaPedido = !u ? `<a class="btn" href="#cadastro">Criar conta de aluno</a><span class="mut small">Leva 1 minuto. Depois é só escolher o tipo e enviar.</span>`
     : u.papel === 'aluno' ? `<a class="btn" href="#aluno-nova">${ICON.plus}Abrir solicitação</a>` : `<a class="btn sec" href="#tipos">Ver prazos e setores no painel</a>`;
   const Q = DOC.qualidade;
+  const lista = l => `<ul>${l.map(x => `<li>${x}</li>`).join('')}</ul>`;
   return publicShell(`
   <section class="hero"><div class="in">
     <div>
-      <span class="pill"><b>Desafio 4</b>IFAM · Campus Manaus Zona Leste</span>
+      <p class="kicker">Desafio 4 do IFAM Campus Manaus Zona Leste</p>
       <h1>Solicitações acadêmicas com protocolo, prazo e zero fila.</h1>
       <p class="lead">Peça declarações e documentos pelo celular, receba um protocolo na hora e saiba até quando será respondido, em dias úteis. A secretaria atende tudo em um só painel.</p>
       <div class="ctas">${ctas}</div>
-      <div class="fine"><span>${ICON.check}Protocolo e prazo no envio</span><span>${ICON.check}Nada para instalar</span><span>${ICON.check}Dados guardados no seu navegador</span></div>
     </div>
-    <div class="shot" aria-hidden="true">
-      <div class="frame">
-        <div class="f-side"><div class="f-brand">${MARCA}<b>Solicita<i>IF</i></b></div>
-          <span class="on">${ICON.inbox}Fila</span><span>${ICON.chart}Relatórios</span><span>${ICON.tag}Tipos e SLA</span><span>${ICON.users}Usuários</span></div>
-        <div class="f-main">
-          <h4>Fila de chamados</h4>
-          <div class="f-kpis"><div><b>12</b>em andamento</div><div class="bad"><b>1</b>SLA vencido</div><div><b>94%</b>no prazo</div></div>
-          ${[['Declaração de matrícula', '2026.00041', 'Em análise', 'ok', 'Faltam 18 h'], ['Revisão de nota', '2026.00039', 'Aguardando aluno', 'pause', 'SLA pausado'], ['Trancamento de matrícula', '2026.00037', 'Aberto', 'warn', 'Vence em 6 h'], ['Histórico escolar', '2026.00035', 'Resolvido', 'ok', 'No prazo']]
-            .map(([a, p, s, k, t]) => `<div class="f-row"><span><strong>${a}</strong><span class="proto">${p}</span></span>${stBadge(s)}<span class="sla sla-${k}">${k === 'pause' ? ICON.pause : ICON.clock}${t}</span></div>`).join('')}
-        </div>
-      </div>
-      <div class="float a"><span class="fi">${ICON.check}</span><span><b>Solicitação enviada</b><span>Protocolo 2026.00042 · 3 dias úteis</span></span></div>
-      <div class="float b"><span class="fi">${ICON.msg}</span><span><b>A secretaria respondeu</b><span>Histórico escolar · agora mesmo</span></span></div>
-      <p class="shot-cap">Ilustração da fila da secretaria</p>
-    </div>
+    ${bilheteHtml()}
   </div></section>
 
   <section class="band" id="problema"><div class="wrap">
-    <div class="sec-head"><span class="eyebrow">O problema</span><h2>O balcão não dá conta de tantos pedidos</h2>
-      <p>Hoje cada pedido depende de fila, papel e da memória de quem atende. O SolicitaIF resolve cada uma dessas dores.</p></div>
-    <div class="pains">
-      ${[[ICON.file, 'Burocracia', 'Cada setor tem um formulário, e ninguém sabe as regras de cor.', 'Cada tipo de pedido já diz o setor, o que anexar e o prazo.'],
-         [ICON.users, 'Filas físicas', 'O aluno perde aula no balcão, às vezes só para perguntar o andamento.', 'Pedido e acompanhamento pelo celular, a qualquer hora.'],
-         [ICON.clip, 'Documentos perdidos', 'Papéis passam de mão em mão entre setores e somem no caminho.', 'Anexos e conversa ficam presos ao número de protocolo.'],
-         [ICON.alert, 'Sem retorno', 'Sem prazo nem resposta, o aluno não sabe se o pedido foi visto.', 'O aluno vê a etapa, o prazo e cada novidade, e avalia o atendimento.']]
-        .map(([ic, t, p, f]) => `<article class="pain"><div class="ic">${ic}</div><h3>${t}</h3><p>${p}</p><div class="fix">${ICON.check}<span>${f}</span></div></article>`).join('')}
-    </div>
+    <div class="sec-head"><h2>O balcão não dá conta de tantos pedidos</h2>
+      <p>Hoje cada pedido depende de fila, papel e da memória de quem atende.</p></div>
+    <table class="antes"><caption class="sr">Como é hoje e como fica com o SolicitaIF</caption>
+      <thead><tr><th scope="col"><span class="sr">Problema</span></th><th scope="col">No balcão, hoje</th><th scope="col">Com o SolicitaIF</th></tr></thead>
+      <tbody>${[['Burocracia', 'Cada setor tem um formulário, e ninguém sabe as regras de cor.', 'Cada tipo de pedido já diz o setor, o que anexar e o prazo.'],
+         ['Fila', 'O aluno perde aula no balcão, às vezes só para perguntar o andamento.', 'Pedido e acompanhamento pelo celular, a qualquer hora.'],
+         ['Documentos', 'Papéis passam de mão em mão entre setores e somem no caminho.', 'Anexos e conversa ficam presos ao número de protocolo.'],
+         ['Retorno', 'Sem prazo nem resposta, o aluno não sabe se o pedido foi visto.', 'O aluno vê a etapa, o prazo e cada novidade, e avalia o atendimento.']]
+        .map(([t, a, b]) => `<tr><th scope="row">${t}</th><td data-l="No balcão, hoje">${a}</td><td data-l="Com o SolicitaIF">${b}</td></tr>`).join('')}</tbody>
+    </table>
   </div></section>
 
   <section class="band alt" id="pedidos"><div class="wrap">
-    <div class="sec-head"><span class="eyebrow">O que dá para pedir</span><h2>${tipos.length} tipos de solicitação, cada um com setor e prazo</h2>
+    <div class="sec-head"><h2>${tipos.length} tipos de solicitação, cada um com setor e prazo</h2>
       <p>Antes de enviar, você já sabe para onde o pedido vai, o que anexar e em quantos dias úteis terá resposta. Fins de semana e feriados de Manaus não contam.</p></div>
-    <div class="cat">
-      ${tipos.map(t => `<article class="cat-i"><h3>${esc(t.nome)}</h3>
-        <div class="cat-m"><span class="prazo">${ICON.clock}até ${slaTxt(t.slaH)}</span><span class="setor">${esc(t.depto)}</span></div>
-        <p><b>Anexar:</b> ${esc(t.docs)}</p></article>`).join('')}
-    </div>
+    <table class="tbl-cat"><caption class="sr">Tipos de solicitação</caption>
+      <thead><tr><th scope="col">Pedido</th><th scope="col">Setor</th><th scope="col">Resposta em até</th><th scope="col">O que anexar</th></tr></thead>
+      <tbody>${tipos.map(t => `<tr><th scope="row">${esc(t.nome)}</th><td data-l="Setor">${esc(t.depto)}</td><td data-l="Resposta em até" class="c-prazo">${slaTxt(t.slaH)}</td><td data-l="O que anexar">${esc(t.docs)}</td></tr>`).join('')}</tbody>
+    </table>
     <div class="cat-foot">${ctaPedido}</div>
   </div></section>
 
   <section class="band" id="como"><div class="wrap">
-    <div class="sec-head"><span class="eyebrow">Como funciona</span><h2>Do pedido à resposta em quatro etapas</h2>
+    <div class="sec-head"><h2>Do pedido à resposta em quatro etapas</h2>
       <p>Cada solicitação vira um chamado com protocolo, responsável e prazo calculado sozinho.</p></div>
     <div class="steps">
       ${[['O aluno abre o pedido', 'Escolhe o tipo, descreve e anexa PDF ou foto. Recebe protocolo e prazo na hora.'],
@@ -83,28 +87,20 @@ V.inicio = () => {
   </div></section>
 
   <section class="band alt" id="requisitos"><div class="wrap">
-    <div class="sec-head"><span class="eyebrow">Requisitos essenciais</span><h2>Tudo o que o desafio pede, funcionando e testado</h2></div>
-    <div class="feats">
-      <article class="feat"><div class="ic">${ICON.student}</div><h3>Portal de autoatendimento</h3><ul>
-        ${['O aluno sabe o prazo e os documentos antes de enviar', 'Anexos de verdade: a secretaria abre o PDF ou a foto', 'O rascunho não se perde se a aba fechar', 'Pensado primeiro para o celular'].map(x => `<li>${ICON.check}<span>${x}</span></li>`).join('')}</ul></article>
-      <article class="feat"><div class="ic">${ICON.shield}</div><h3>CRUD completo e seguro</h3><ul>
-        ${['Chamados, tipos de solicitação e usuários', 'Senhas com hash e sal, nunca em texto', 'Cada setor só vê os próprios chamados', 'Cada ação fica registrada na auditoria'].map(x => `<li>${ICON.check}<span>${x}</span></li>`).join('')}</ul></article>
-      <article class="feat"><div class="ic">${ICON.chart}</div><h3>Painel institucional</h3><ul>
-        ${['Prazos vencidos e em risco aparecem primeiro', 'Prazo em dias úteis, com feriados de Manaus', 'Relatórios de prazo e satisfação, com CSV', 'Backup completo para levar a outro computador'].map(x => `<li>${ICON.check}<span>${x}</span></li>`).join('')}</ul></article>
+    <div class="sec-head"><h2>Tudo o que o desafio pede, funcionando e testado</h2></div>
+    <div class="req">
+      <div><h3>Portal de autoatendimento</h3>${lista(['O aluno sabe o prazo e os documentos antes de enviar', 'Anexos de verdade: a secretaria abre o PDF ou a foto', 'O rascunho não se perde se a aba fechar', 'Pensado primeiro para o celular'])}</div>
+      <div><h3>CRUD completo e seguro</h3>${lista(['Chamados, tipos de solicitação e usuários', 'Senhas com hash e sal, nunca em texto', 'Cada setor só vê os próprios chamados', 'Cada ação fica registrada na auditoria'])}</div>
+      <div><h3>Painel institucional</h3>${lista(['Prazos vencidos e em risco aparecem primeiro', 'Prazo em dias úteis, com feriados de Manaus', 'Relatórios de prazo e satisfação, com CSV', 'Backup completo para levar a outro computador'])}</div>
     </div>
-    <div class="prova" aria-label="Qualidade verificável">
-      <div><b>${Q.unidade}</b><span>testes automáticos das regras de negócio</span></div>
-      <div><b>${Q.e2e}</b><span>verificações de ponta a ponta no computador, no celular e no modo escuro</span></div>
-      <div><b>${Q.axe}</b><span>violações de acessibilidade (WCAG 2.1 AA) em todas as telas</span></div>
-      <a class="prova-link" href="https://github.com/Netiprogrammer/IF" target="_blank" rel="noopener">Ver o código e os testes no GitHub ${ICON.arrow}</a>
-    </div>
+    <p class="prova">Verificado por ${Q.unidade} testes das regras de negócio, ${Q.e2e} verificações de ponta a ponta (computador, celular e modo escuro) e ${Q.axe ? Q.axe + ' violações' : 'nenhuma violação'} de acessibilidade WCAG 2.1 AA. <a href="https://github.com/Netiprogrammer/IF" target="_blank" rel="noopener">Ver o código e os testes no GitHub</a></p>
   </div></section>
 
   <section class="band" id="professor"><div class="wrap">
     <div class="guide">
-      <div class="gl"><span class="eyebrow">Roteiro de teste</span><h2>Teste o sistema do zero em 5 minutos</h2>
+      <div class="gl"><h2>Teste o sistema do zero em 5 minutos</h2>
         <p>Nada vem preenchido: você cria as contas e os pedidos. Tudo fica salvo neste navegador, mesmo se fechar e abrir de novo.</p>
-        <div class="row" style="margin-top:24px">${u ? `<a class="btn" href="#${casa(u)}">Ir para o ${u.papel === 'aluno' ? 'portal' : 'painel'}</a>` : `<a class="btn" href="#cadastro-servidor">1. Criar conta de servidor</a><a class="btn sec" href="#cadastro">Criar conta de aluno</a>`}</div></div>
+        <div class="row" style="margin-top:24px">${u ? irPara.replace(' lg', '') : `<a class="btn" href="#cadastro-servidor">Criar conta de servidor</a><a class="btn sec" href="#cadastro">Criar conta de aluno</a>`}</div></div>
       <ol>
         <li><span>Crie uma <b>conta de servidor</b> com o código <code>${CODIGO_SERVIDOR}</code>. A primeira é a do <b>administrador</b>.</span></li>
         <li><span>Abra <b>outra aba</b> do site e crie uma <b>conta de aluno</b>. Cada aba guarda o seu próprio login.</span></li>
@@ -117,31 +113,31 @@ V.inicio = () => {
   </div></section>
 
   <section class="band alt" id="roadmap"><div class="wrap">
-    <div class="sec-head"><span class="eyebrow">Roadmap de 40 horas</span><h2>Ciclo de vida do produto</h2><p>Cada etapa tem uma entrega obrigatória, e todas estão na documentação do projeto.</p></div>
-    <div class="road">
-      ${[['Fase 1', 'Ideação e validação', 'Viabilidade', ['Problema e proposta de valor', 'Stakeholders e personas', 'Hipóteses e roteiro de entrevista'], 'visao', 'Ver visão do produto'],
-         ['Fase 2', 'Arquitetura e blueprint', 'Requisitos e UML', [`${DOC.rf.length} requisitos funcionais rastreados`, 'Regras de negócio e não funcionais', 'Casos de uso, classes, estados e sequência'], 'requisitos', 'Ver requisitos e UML'],
-         ['Fase 3', 'Construção e execução', 'Desenvolvimento do MVP', ['Portal do aluno e painel da secretaria', 'CRUD, prazos em dias úteis e auditoria', 'Testes automatizados'], '', 'Você está nele'],
-         ['Fase 4', 'Go-to-market', 'O pitch', ['Roteiro de 5 minutos', 'Demonstração em duas abas', 'Perguntas prováveis da banca'], 'pitch', 'Ver roteiro do pitch']]
-        .map(([f, t, s, l, aba, cta], i) => `<article class="phase ${i === 2 ? 'now' : ''}"><div class="ph-t"><span>${f}</span><span class="here">${i === 2 ? 'Este site' : 'Entregue'}</span></div><h3>${t}</h3><div class="sub">${s}</div><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul>${aba ? `<button class="btn sec sm" type="button" data-act="ir-doc" data-v="${aba}" style="margin-top:16px">${cta}</button>` : ''}</article>`).join('')}
-    </div>
+    <div class="sec-head"><h2>Roadmap de 40 horas, em quatro fases</h2><p>Cada fase tem uma entrega obrigatória, e todas estão na documentação do projeto.</p></div>
+    <ol class="road">
+      ${[['Fase 1', 'Ideação e validação', ['Problema e proposta de valor', 'Stakeholders e personas', 'Hipóteses e roteiro de entrevista'], 'visao', 'Ver visão do produto'],
+         ['Fase 2', 'Arquitetura e requisitos', [`${DOC.rf.length} requisitos funcionais rastreados`, 'Regras de negócio e não funcionais', 'Casos de uso, classes, estados e sequência'], 'requisitos', 'Ver requisitos e UML'],
+         ['Fase 3', 'Construção do MVP', ['Portal do aluno e painel da secretaria', 'CRUD, prazos em dias úteis e auditoria', 'Testes automatizados'], '', ''],
+         ['Fase 4', 'Pitch', ['Roteiro de 5 minutos', 'Demonstração em duas abas', 'Perguntas prováveis da banca'], 'pitch', 'Ver roteiro do pitch']]
+        .map(([f, t, l, aba, cta], i) => `<li class="phase${i === 2 ? ' now' : ''}"><span class="ph-t">${f}${i === 2 ? '<span class="aqui">este site</span>' : ''}</span><h3>${t}</h3>${lista(l)}${aba ? `<button class="link" type="button" data-act="ir-doc" data-v="${aba}">${cta}</button>` : ''}</li>`).join('')}
+    </ol>
   </div></section>
 
   <section class="band" id="sobre"><div class="wrap">
     <div class="sobre">
       <div>
-        <div class="sec-head" style="margin-bottom:22px"><span class="eyebrow">Sobre o projeto</span><h2>Um projeto de alunos do IFAM para o IFAM</h2></div>
+        <div class="sec-head" style="margin-bottom:22px"><h2>Um projeto de alunos do IFAM para o IFAM</h2></div>
         <p class="sobre-txt">${esc(DOC.sobre.origem)}</p>
         <p class="sobre-missao"><b>Nossa missão:</b> ${esc(DOC.sobre.missao)}</p>
         <p class="sobre-txt">${esc(DOC.sobre.diferencial)}</p>
       </div>
-      <div class="valores">${DOC.sobre.valores.map(([t, p]) => `<div><h3>${esc(t)}</h3><p>${esc(p)}</p></div>`).join('')}</div>
+      <dl class="valores">${DOC.sobre.valores.map(([t, p]) => `<div><dt>${esc(t)}</dt><dd>${esc(p)}</dd></div>`).join('')}</dl>
     </div>
     <div class="equipe-box"><h3>Equipe</h3><ul class="equipe">${DOC.equipe.map(n => `<li>${avatar({ nome: n }, 44)}<span>${esc(n)}</span></li>`).join('')}</ul></div>
   </div></section>
 
   <section class="band alt" id="duvidas"><div class="wrap faq-wrap">
-    <div class="sec-head"><span class="eyebrow">Dúvidas</span><h2>Perguntas frequentes</h2><p>O que costumam perguntar antes de testar.</p></div>
+    <div class="sec-head"><h2>Perguntas frequentes</h2><p>O que costumam perguntar antes de testar.</p></div>
     <div class="faq">
       ${FAQ.map(([q, r]) => `<details><summary>${q}</summary><p>${r}</p></details>`).join('')}
     </div>
@@ -151,8 +147,7 @@ V.inicio = () => {
     <div class="fim">
       <h2>Pronto para ver funcionando?</h2>
       <p>Crie a conta de servidor, abra outra aba como aluno e siga o roteiro. Leva 5 minutos, e nada vem preenchido.</p>
-      <div class="row">${u ? `<a class="btn lg" href="#${casa(u)}">Ir para o ${u.papel === 'aluno' ? 'portal do aluno' : 'painel da secretaria'} ${ICON.arrow}</a>`
-        : `<a class="btn lg" href="#cadastro-servidor">Começar pela secretaria ${ICON.arrow}</a><a class="btn sec lg" href="#cadastro">Sou aluno</a>`}</div>
+      <div class="row">${u ? irPara : `<a class="btn lg" href="#cadastro-servidor">Começar pela secretaria</a><a class="btn sec lg" href="#cadastro">Criar conta de aluno</a>`}</div>
     </div>
   </div></section>`);
 };

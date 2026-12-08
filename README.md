@@ -78,6 +78,7 @@ Limitação conhecida: por rodar só no navegador, quem tem acesso ao computador
 
 ```
 index.html                 casca da aplicação (SPA) e manifesto do app
+DESIGN.md                  sistema de design (cores, tipografia, componentes, movimento): leia antes de criar telas, inclusive com IA
 css/style.css              design system: tokens, componentes, layouts, temas claro e escuro
 js/core.js                 utilitários: DOM, armazenamento, datas, SHA-256, aleatórios, ícones
 js/data.js                 modelo, regras (REGRAS), máquina de estados, calendário de dias úteis, SLA, revisão do banco e auditoria

@@ -85,7 +85,7 @@ function toast(msg, bad) {
   t.innerHTML = (kind === 'info' ? ICON.info : kind ? ICON.alert : ICON.check) + `<span>${esc(msg)}</span>`;
   box.append(t);
   while (box.children.length > 2) box.firstChild.remove();
-  setTimeout(() => t.remove(), 3000);
+  setTimeout(() => { t.classList.add('saindo'); setTimeout(() => t.remove(), 160); }, 3000);
 }
 
 /* ---------- janelas ---------- */
@@ -101,7 +101,16 @@ function modal(title, body, foot, onMount) {
   (m.querySelector('[autofocus]') || m.querySelector('.mb input, .mb select, .mb textarea') || m.querySelector('.mf .btn:last-child')).focus();
   return m;
 }
-function closeModal() {
+function closeModal(teclado = false) {
+  // a saída é animada numa cópia fora de #modal-root: a lógica que confere se há janela aberta não espera a animação.
+  // Fechar pelo teclado (Esc) não anima: ação de teclado responde na hora.
+  const atual = $('#modal-root').firstElementChild;
+  if (atual && !teclado && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    atual.inert = true; atual.setAttribute('aria-hidden', 'true'); atual.classList.add('saindo');
+    atual.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+    document.body.appendChild(atual);
+    setTimeout(() => atual.remove(), 160);
+  }
   $('#modal-root').innerHTML = '';
   syncLock();
   lastFocus && lastFocus.isConnected && lastFocus.focus();
@@ -131,7 +140,7 @@ function publicShell(content) {
       <button type="button" data-act="scroll" data-to="duvidas">Dúvidas</button>
       <button type="button" data-go="projeto">Documentação</button>
     </nav>
-    <div class="act">${u ? `<a class="btn" href="#${casa(u)}">Ir para o ${u.papel === 'aluno' ? 'portal' : 'painel'} ${ICON.arrow}</a>`
+    <div class="act">${u ? `<a class="btn" href="#${casa(u)}">Ir para o ${u.papel === 'aluno' ? 'portal' : 'painel'}</a>`
       : `<a class="btn ghost" href="#entrar">Entrar</a><a class="btn" href="#cadastro">Criar conta</a>`}</div>
   </div></header>
   <main id="conteudo" tabindex="-1">${content}</main>

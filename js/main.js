@@ -128,7 +128,7 @@ document.addEventListener('keydown', e => {
     else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
   }
   if (e.key === 'Escape') {
-    if (m) closeModal();
+    if (m) closeModal(true);
     else if ($('.sheet-menu')) fecharMenuConta();
     else if ($('#dpanel.open') && innerWidth <= 1100) ACT.unsel();
   }
@@ -149,7 +149,7 @@ for (const tipo of ['keydown', 'keyup']) document.addEventListener(tipo, e => {
   if (!ligado && aviso) aviso.remove();
 });
 addEventListener('hashchange', () => {
-  closeModal();
+  closeModal(true);
   if (innerWidth <= 1100) sel = null;   // no celular, a fila abre sempre na lista
   render();
   scrollTo(0, 0);

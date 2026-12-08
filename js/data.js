@@ -229,7 +229,8 @@ function somarUteis(a, ms) {
   let t = a, resto = ms;
   for (let i = 0; i < 20000; i++) {
     const fim = fimDoDia(t);
-    if (!semExpediente(t)) { if (t + resto <= fim) return t + resto; resto -= fim - t; }
+    // um prazo que fecha exatamente na virada do dia termina no fim do dia útil (sexta 23:59), não no sábado 00:00
+    if (!semExpediente(t)) { if (t + resto <= fim) return t + resto === fim ? fim - 1 : t + resto; resto -= fim - t; }
     t = fim;
   }
   return t;

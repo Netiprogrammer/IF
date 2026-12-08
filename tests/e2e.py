@@ -42,7 +42,7 @@ async def rodar(b, URL, tag, vw, vh, esquema='light'):
 
     # ---------- página inicial ----------
     await A.goto(URL + '#inicio'); await A.wait_for_timeout(400)
-    ok('home: catálogo mostra todos os tipos ativos', await A.locator('.cat-i').count() == await A.evaluate('DB.tipos.filter(t => t.ativo).length'))
+    ok('home: catálogo mostra todos os tipos ativos', await A.locator('.tbl-cat tbody tr').count() == await A.evaluate('DB.tipos.filter(t => t.ativo).length'))
     await A.click('.hero >> text=Testar em 5 minutos'); await A.wait_for_timeout(900)
     ok('home: botão principal leva ao roteiro de teste', await A.evaluate("(() => { const r = document.getElementById('professor').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; })()"))
     await A.locator('#duvidas summary').first.click(); await A.wait_for_timeout(100)
