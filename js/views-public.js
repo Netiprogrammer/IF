@@ -127,14 +127,27 @@ V.inicio = () => {
     </div>
   </div></section>
 
-  <section class="band" id="duvidas"><div class="wrap faq-wrap">
+  <section class="band" id="sobre"><div class="wrap">
+    <div class="sobre">
+      <div>
+        <div class="sec-head" style="margin-bottom:22px"><span class="eyebrow">Sobre o projeto</span><h2>Um projeto de alunos do IFAM para o IFAM</h2></div>
+        <p class="sobre-txt">${esc(DOC.sobre.origem)}</p>
+        <p class="sobre-missao"><b>Nossa missão:</b> ${esc(DOC.sobre.missao)}</p>
+        <p class="sobre-txt">${esc(DOC.sobre.diferencial)}</p>
+      </div>
+      <div class="valores">${DOC.sobre.valores.map(([t, p]) => `<div><h3>${esc(t)}</h3><p>${esc(p)}</p></div>`).join('')}</div>
+    </div>
+    <div class="equipe-box"><h3>Equipe</h3><ul class="equipe">${DOC.equipe.map(n => `<li>${avatar({ nome: n }, 44)}<span>${esc(n)}</span></li>`).join('')}</ul></div>
+  </div></section>
+
+  <section class="band alt" id="duvidas"><div class="wrap faq-wrap">
     <div class="sec-head"><span class="eyebrow">Dúvidas</span><h2>Perguntas frequentes</h2><p>O que costumam perguntar antes de testar.</p></div>
     <div class="faq">
       ${FAQ.map(([q, r]) => `<details><summary>${q}</summary><p>${r}</p></details>`).join('')}
     </div>
   </div></section>
 
-  <section class="band" id="comecar" style="padding-top:0"><div class="wrap">
+  <section class="band alt" id="comecar" style="padding-top:0"><div class="wrap">
     <div class="fim">
       <h2>Pronto para ver funcionando?</h2>
       <p>Crie a conta de servidor, abra outra aba como aluno e siga o roteiro. Leva 5 minutos, e nada vem preenchido.</p>

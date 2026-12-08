@@ -36,7 +36,9 @@ ${D.validacao.map(x => `- ${x}`).join('\n')}
 ${D.roteiroEntrevista.map((x, i) => `${i + 1}. ${x}`).join('\n')}
 
 ## Riscos e mitigação
-${tabela(['Risco', 'Mitigação'], D.riscos)}`);
+${tabela(['Risco', 'Mitigação'], D.riscos)}
+## Equipe
+${D.equipe.map(n => `- ${n}`).join('\n')}`);
 
 escrever('2-requisitos.md', `# Fase 2 · Requisitos
 

@@ -8,7 +8,19 @@
 
 const DOC = {
   /* Resultado dos testes (README e página inicial). Atualize ao mudar a suíte: npm test · tests/e2e.py · tests/acessibilidade.py */
-  qualidade: { unidade: 27, e2e: 245, axe: 0 },
+  qualidade: { unidade: 27, e2e: 248, axe: 0 },
+  /* Equipe do Desafio 4 (ordem alfabética) e texto da seção "Sobre o projeto" da página inicial. */
+  equipe: ['Allan Asafe', 'Fernanda Bruce', 'Jairo Lima', 'João Araújo Mendonça Neto', 'Matheus Souza'],
+  sobre: {
+    origem: 'O SolicitaIF nasceu do Desafio 4, Automação do Fluxo de Solicitações Discentes, no IFAM Campus Manaus Zona Leste. O ponto de partida foi o atendimento presencial da secretaria: pedidos em papel, fila no balcão e nenhum prazo que o aluno pudesse acompanhar.',
+    missao: 'Fazer cada pedido acadêmico ter um responsável, um prazo e uma resposta, para que o aluno não precise ir ao balcão só para perguntar como está.',
+    valores: [
+      ['Transparência', 'O aluno vê a etapa, o setor e o prazo de cada pedido, sem precisar perguntar a ninguém.'],
+      ['Prazo de verdade', 'O prazo conta só dias úteis e fica registrado: a secretaria sabe o que vence primeiro, e o relatório mostra se foi cumprido.'],
+      ['Acesso para todos', 'Funciona no celular, com leitor de tela e só pelo teclado, sem instalar nada.']
+    ],
+    diferencial: 'Diferente de um formulário on-line ou de um e-mail, cada pedido tem protocolo, setor responsável, prazo e histórico completo, e o aluno acompanha tudo sozinho. A secretaria, por sua vez, trabalha numa fila única, com prioridade e controle de prazo.'
+  },
   /* ---------- Fase 1 · Ideação e validação ---------- */
   problema: 'Na secretaria acadêmica do campus, pedidos como declarações, históricos, revisões de nota e trancamentos dependem de atendimento presencial, formulários em papel e controle manual. Isso gera filas, perda de documentos entre setores, falta de prazo conhecido e insatisfação dos alunos.',
   proposta: 'Um sistema web de autoatendimento em que cada pedido vira um chamado com protocolo, responsável e prazo (SLA), acompanhado pelo aluno em tempo real e gerido pela secretaria em um painel com indicadores.',
@@ -334,7 +346,8 @@ V.projeto = () => {
       <section class="card card-b"><h2>Personas</h2><dl class="facts">${DOC.personas.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section>
       <section class="card card-b"><h2>Hipóteses a validar</h2>${lista(DOC.hipoteses)}<h2 style="margin-top:18px">Como validar</h2>${lista(DOC.validacao)}</section>
       <section class="card card-b"><h2>Roteiro de entrevista</h2><ol class="doc-list">${DOC.roteiroEntrevista.map(x => `<li>${esc(x)}</li>`).join('')}</ol></section>
-      <section class="card card-b"><h2>Riscos e mitigação</h2><dl class="facts">${DOC.riscos.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section></div>`,
+      <section class="card card-b"><h2>Riscos e mitigação</h2><dl class="facts">${DOC.riscos.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section>
+      <section class="card card-b"><h2>Equipe</h2><ul class="equipe">${DOC.equipe.map(n => `<li>${avatar({ nome: n }, 40)}<span>${esc(n)}</span></li>`).join('')}</ul></section></div>`,
     requisitos: `<h2 class="doc-h">Requisitos funcionais <span class="tagx">${DOC.rf.length}</span></h2>
       <p class="mut small">Prioridade MoSCoW. A coluna "Teste" mostra como cada requisito é verificado (matriz de rastreabilidade).</p>
       ${tbl(['ID', 'Requisito', 'Prioridade', 'Onde está', 'Teste'], DOC.rf)}
