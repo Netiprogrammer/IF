@@ -775,10 +775,8 @@ button.kpi:hover{border-color:var(--line-2);box-shadow:var(--sh)}
 .b-etapas li.on::before{border-color:var(--brand-600);background:var(--brand-600)}
 /* um único momento orquestrado: o comprovante "sai da impressora" ao carregar a página */
 .bilhete.entra{animation:imprime .75s var(--ease-out) .1s backwards}
-.bilhete.entra .b-prazo b{animation:aparece .4s var(--ease-out) .65s backwards}
 @keyframes imprime{from{clip-path:inset(0 0 100% 0 round 20px);transform:translateY(-10px)}to{clip-path:inset(0 0 0 0 round 20px);transform:none}}
-@keyframes aparece{from{opacity:0;transform:translateY(4px)}}
-@media (prefers-reduced-motion:reduce){.bilhete.entra,.bilhete.entra .b-prazo b{animation:none}}
+@media (prefers-reduced-motion:reduce){.bilhete.entra{animation:none}}
 @media (max-width:560px){.bilhete{padding:20px 20px 22px}.b-corte{margin:22px -20px}}
 
 /* problema: comparação em tabela, não cartões */
