@@ -76,6 +76,14 @@ function showErrors(form, erros = {}) {
   firstBad && firstBad.focus();
 }
 
+/** Linha que rola na horizontal: esmaece a borda direita enquanto houver conteúdo escondido. */
+function marcarRolagem(el) {
+  if (!el) return;
+  const atualizar = () => { el.classList.toggle('rola', el.scrollWidth > el.clientWidth + 1); el.classList.toggle('fim', el.scrollLeft + el.clientWidth >= el.scrollWidth - 2); };
+  atualizar();
+  if (!el.dataset.rola) { el.dataset.rola = '1'; el.addEventListener('scroll', atualizar, { passive: true }); addEventListener('resize', atualizar); }
+}
+
 /* ---------- avisos ---------- */
 function toast(msg, bad) {
   const box = $('#toasts');
@@ -118,7 +126,7 @@ function closeModal(teclado = false) {
 function confirmar(title, text, ok = 'Confirmar', danger = false) {
   return new Promise(res => {
     let done = false;
-    const m = modal(title, `<p style="margin:0">${esc(text)}</p>`, `<button class="btn sec" type="button" data-act="modal-close">Voltar</button><button class="btn ${danger ? 'danger' : ''}" type="button" id="m-ok">${esc(ok)}</button>`);
+    const m = modal(title, `<p class="m-0">${esc(text)}</p>`, `<button class="btn sec" type="button" data-act="modal-close">Voltar</button><button class="btn ${danger ? 'danger' : ''}" type="button" id="m-ok">${esc(ok)}</button>`);
     $('#m-ok', m).onclick = () => { done = true; closeModal(); sincronizar(); res(true); };   // o usuário pode ter demorado: traz o que outra aba gravou
     const obs = new MutationObserver(() => { if (!$('#modal-root').children.length) { obs.disconnect(); if (!done) res(false); } });
     obs.observe($('#modal-root'), { childList: true });
@@ -161,7 +169,7 @@ function navItems(u) {
   }
   const triagem = visiveis(u).filter(c => c.status === 'Aberto' && !c.responsavelId).length;
   const pendentes = PODE.gerirServidores(u) ? servidores().filter(s => s.pendente).length : 0;
-  return [['secretaria', 'Fila de chamados', ICON.inbox, triagem, 'Fila'], ['relatorios', 'Relatórios', ICON.chart, 0, 'Relatórios'], ['tipos', 'Tipos e SLA', ICON.tag, 0, 'Tipos'],
+  return [['secretaria', 'Fila de chamados', ICON.inbox, triagem, 'Fila'], ['relatorios', 'Relatórios', ICON.chart, 0, 'Relatórios'], ['tipos', 'Tipos e prazos', ICON.tag, 0, 'Tipos'],
     ...(PODE.verUsuarios(u) ? [['usuarios', 'Usuários', ICON.users, pendentes, 'Usuários']] : []), ['conta', 'Minha conta', ICON.user, 0, 'Conta']];
 }
 function appShell(route, content) {
@@ -176,7 +184,7 @@ function appShell(route, content) {
       <nav aria-label="${u.papel === 'aluno' ? 'Portal do aluno' : 'Secretaria'}">${items.slice(0, corte).map(link).join('')}</nav>
       <div class="grp">Conta</div>
       <nav aria-label="Conta">${items.slice(corte).map(link).join('')}<a class="nav-a" href="#inicio">${ICON.home}<span>Página inicial</span></a></nav>
-      <div class="me">${avatar(u)}<span><b>${esc(u.nome)}</b><small>${esc(papelTxt(u))}</small></span><button class="icon-btn" type="button" data-act="sair" aria-label="Sair" title="Sair">${ICON.logout}</button></div>
+      <div class="me">${avatar(u)}<span><b title="${esc(u.nome)}">${esc(u.nome)}</b><small>${esc(papelTxt(u))}</small></span><button class="icon-btn" type="button" data-act="sair" aria-label="Sair" title="Sair">${ICON.logout}</button></div>
     </aside>
     <div>
       <header class="mtop">${brand('#' + casa(u))}<button class="avatar ${u.papel}" type="button" data-act="me-menu" aria-label="Menu da conta">${esc(initials(u.nome))}</button></header>

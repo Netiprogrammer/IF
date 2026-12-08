@@ -217,6 +217,8 @@ function semExpediente(d) {
   if (feriado) return feriado;
   return w === 0 ? 'Domingo' : w === 6 ? 'Sábado' : '';
 }
+/** "Nossa Senhora da Conceição (Manaus)" → "Nossa Senhora da Conceição"; "Sábado" → "sábado". */
+const motivoCurto = m => { const s = String(m || '').replace(/\s*\(.*\)$/, ''); return /^(Sábado|Domingo)$/.test(s) ? s.toLowerCase() : s; };
 const fimDoDia = t => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(); };
 /** Tempo útil (ms) entre dois instantes: dias sem expediente não contam. */
 function utilEntre(a, b) {
@@ -245,7 +247,7 @@ const prazoEf = c => c.pausaDesde ? somarUteis(Math.max(Date.now(), c.pausaDesde
 function sla(c) {
   if (c.status === 'Cancelado') return { k: 'na', txt: 'Cancelado' };
   if (c.resolvidoEm) return c.resolvidoEm <= c.prazo ? { k: 'ok', txt: 'No prazo', fim: 1 } : { k: 'bad', txt: 'Fora do prazo', fim: 1 };
-  if (c.pausaDesde) return { k: 'pause', txt: 'SLA pausado', pausa: 1 };
+  if (c.pausaDesde) return { k: 'pause', txt: 'Prazo pausado', pausa: 1 };
   const agora = Date.now(), left = c.prazo - agora;
   if (left < 0) return { k: 'bad', txt: 'Vencido há ' + dur(left), venc: 1 };
   const util = utilEntre(agora, c.prazo);                 // risco medido em tempo útil: sexta à noite com prazo na segunda não é "folga"

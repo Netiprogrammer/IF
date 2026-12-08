@@ -8,7 +8,7 @@
 
 const DOC = {
   /* Resultado dos testes (README e página inicial). Atualize ao mudar a suíte: npm test · tests/e2e.py · tests/acessibilidade.py */
-  qualidade: { unidade: 27, e2e: 248, axe: 0 },
+  qualidade: { unidade: 27, e2e: 263, axe: 0 },
   /* Equipe do Desafio 4 (ordem alfabética) e texto da seção "Sobre o projeto" da página inicial. */
   equipe: ['Allan Asafe', 'Fernanda Bruce', 'Jairo Lima', 'João Araújo Mendonça Neto', 'Matheus Souza'],
   sobre: {
@@ -341,10 +341,10 @@ V.projeto = () => {
   const lista = l => `<ul class="doc-list">${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
   const painel = {
     visao: `<div class="doc-grid">
-      <section class="card card-b"><h2>Problema</h2><p>${esc(DOC.problema)}</p><h2>Proposta de valor</h2><p style="margin:0">${esc(DOC.proposta)}</p></section>
+      <section class="card card-b"><h2>Problema</h2><p>${esc(DOC.problema)}</p><h2>Proposta de valor</h2><p class="m-0">${esc(DOC.proposta)}</p></section>
       <section class="card card-b"><h2>Stakeholders</h2><dl class="facts">${DOC.stakeholders.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section>
       <section class="card card-b"><h2>Personas</h2><dl class="facts">${DOC.personas.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section>
-      <section class="card card-b"><h2>Hipóteses a validar</h2>${lista(DOC.hipoteses)}<h2 style="margin-top:18px">Como validar</h2>${lista(DOC.validacao)}</section>
+      <section class="card card-b"><h2>Hipóteses a validar</h2>${lista(DOC.hipoteses)}<h2 class="mt-4">Como validar</h2>${lista(DOC.validacao)}</section>
       <section class="card card-b"><h2>Roteiro de entrevista</h2><ol class="doc-list">${DOC.roteiroEntrevista.map(x => `<li>${esc(x)}</li>`).join('')}</ol></section>
       <section class="card card-b"><h2>Riscos e mitigação</h2><dl class="facts">${DOC.riscos.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section>
       <section class="card card-b"><h2>Equipe</h2><ul class="equipe">${DOC.equipe.map(n => `<li>${avatar({ nome: n }, 40)}<span>${esc(n)}</span></li>`).join('')}</ul></section></div>`,
@@ -356,17 +356,17 @@ V.projeto = () => {
       <h2 class="doc-h">Matriz de permissões</h2><p class="mut small">Quem pode fazer o quê. Aplicada em data.js (PODE) e auth.js (gerirConta).</p>${tbl(['Ação', 'Aluno', 'Servidor do setor', 'Registro Acadêmico', 'Administrador'], DOC.permissoes)}`,
     uml: `<div class="doc-uml">${DOC.uml.map(([t, d, code], i) => `<section class="card card-b"><h2>${esc(t)}</h2><p class="mut small">${esc(d)}</p>
       <div class="mermaid-box" id="uml-${i}"><pre class="mermaid">${esc(code)}</pre></div></section>`).join('')}</div>`,
-    arquitetura: `<h2 class="doc-h">Decisões de arquitetura</h2><div class="doc-grid">${DOC.adr.map(([t, d], i) => `<section class="card card-b"><span class="tagx">ADR ${String(i + 1).padStart(2, '0')}</span><h2 style="margin-top:10px">${esc(t)}</h2><p class="mut" style="margin:0">${esc(d)}</p></section>`).join('')}</div>
+    arquitetura: `<h2 class="doc-h">Decisões de arquitetura</h2><div class="doc-grid">${DOC.adr.map(([t, d], i) => `<section class="card card-b"><span class="tagx">ADR ${String(i + 1).padStart(2, '0')}</span><h2 class="mt-3">${esc(t)}</h2><p class="m-0 mut">${esc(d)}</p></section>`).join('')}</div>
       <h2 class="doc-h">Qualidade</h2><div class="doc-grid">
-      <section class="card card-b"><h2>Testes automatizados</h2><ul class="doc-list"><li><b>Unidade</b> (node:test): SHA-256 com vetores oficiais, prazos, pausa do SLA, máquina de estados, cadastro e login.</li><li><b>Ponta a ponta</b> (Playwright): aluno e secretaria em duas abas, em computador, celular e modo escuro.</li></ul><p class="small mut" style="margin:0">Como rodar: veja o README do repositório.</p></section>
+      <section class="card card-b"><h2>Testes automatizados</h2><ul class="doc-list"><li><b>Unidade</b> (node:test): SHA-256 com vetores oficiais, prazos, pausa do SLA, máquina de estados, cadastro e login.</li><li><b>Ponta a ponta</b> (Playwright): aluno e secretaria em duas abas, em computador, celular e modo escuro.</li></ul><p class="m-0 small mut">Como rodar: veja o README do repositório.</p></section>
       <section class="card card-b"><h2>Acessibilidade</h2><ul class="doc-list"><li>Contraste verificado de 4,5:1 ou mais (WCAG AA).</li><li>Tudo funciona pelo teclado; janelas prendem o foco e fecham com Esc.</li><li>Erros ligados aos campos (aria-invalid e aria-describedby).</li><li>Respeita "reduzir movimento" do sistema.</li></ul></section>
       <section class="card card-b"><h2>Segurança</h2><ul class="doc-list"><li>Senhas com hash SHA-256 e sal criptográfico.</li><li>Escape de todo texto exibido (sem XSS).</li><li>CSV protegido contra injeção de fórmula.</li><li>Bloqueio de 30 s após 5 tentativas de login.</li></ul></section></div>`,
     pitch: `<div class="doc-grid two">
-      <section class="card card-b"><h2>Roteiro do pitch (5 minutos)</h2><ol class="pitch">${DOC.pitch.map(([t, a, b]) => `<li><span class="proto">${t}</span><div><b>${esc(a)}</b><p class="mut" style="margin:2px 0 0">${esc(b)}</p></div></li>`).join('')}</ol></section>
+      <section class="card card-b"><h2>Roteiro do pitch (5 minutos)</h2><ol class="pitch">${DOC.pitch.map(([t, a, b]) => `<li><span class="proto">${t}</span><div><b>${esc(a)}</b><p class="mt-1 mb-0 mx-0 mut">${esc(b)}</p></div></li>`).join('')}</ol></section>
       <section class="card card-b"><h2>Perguntas prováveis da banca</h2><dl class="facts">${DOC.perguntas.map(([q, r]) => `<div><dt style="font-size:14px;color:var(--ink)">${esc(q)}</dt><dd class="mut">${esc(r)}</dd></div>`).join('')}</dl></section></div>`
   };
   return publicShell(`<section class="band"><div class="wrap">
-    <div class="sec-head"><span class="eyebrow">Documentação do projeto</span><h1 class="h2">Do problema ao pitch</h1>
+    <div class="sec-head"><h1 class="h2">Documentação: do problema ao pitch</h1>
       <p>Os entregáveis das quatro fases do roadmap. Tudo também está na pasta <b>docs/</b> do repositório.</p></div>
     <div class="seg doc-tabs" role="group" aria-label="Seções da documentação">${tab('visao', 'Fase 1 · Visão')}${tab('requisitos', 'Fase 2 · Requisitos')}${tab('uml', 'Fase 2 · UML')}${tab('arquitetura', 'Fase 3 · Arquitetura')}${tab('pitch', 'Fase 4 · Pitch')}</div>
     <div id="doc-painel">${painel[abaDoc]}</div>

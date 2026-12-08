@@ -17,8 +17,7 @@ function bilheteHtml() {
   if (!t) return '';
   const agora = Date.now(), prazo = somarUteis(agora, t.slaH * H), hoje = semExpediente(new Date(agora));
   const proto = new Date(agora).getFullYear() + '.' + String(DB.seq + 1).padStart(5, '0');
-  const motivo = hoje.replace(/\s*\(.*\)$/, '');                     // "Nossa Senhora da Conceição (Manaus)" → sem o parêntese
-  const nota = hoje ? `Hoje não há expediente (${/^(Sábado|Domingo)$/.test(motivo) ? motivo.toLowerCase() : motivo}), então os ${slaTxt(t.slaH)} começam a contar no próximo dia útil.`
+  const nota = hoje ? `Hoje não há expediente (${motivoCurto(hoje)}), então os ${slaTxt(t.slaH)} começam a contar no próximo dia útil.`
     : `São ${slaTxt(t.slaH)}, contados a partir de agora.`;
   const anima = !heroAnimado; heroAnimado = true;
   return `<aside class="bilhete${anima ? ' entra' : ''}" aria-label="Exemplo de comprovante, calculado agora">
@@ -100,7 +99,7 @@ V.inicio = () => {
     <div class="guide">
       <div class="gl"><h2>Teste o sistema do zero em 5 minutos</h2>
         <p>Nada vem preenchido: você cria as contas e os pedidos. Tudo fica salvo neste navegador, mesmo se fechar e abrir de novo.</p>
-        <div class="row" style="margin-top:24px">${u ? irPara.replace(' lg', '') : `<a class="btn" href="#cadastro-servidor">Criar conta de servidor</a><a class="btn sec" href="#cadastro">Criar conta de aluno</a>`}</div></div>
+        <div class="mt-5 row">${u ? irPara.replace(' lg', '') : `<a class="btn" href="#cadastro-servidor">Criar conta de servidor</a><a class="btn sec" href="#cadastro">Criar conta de aluno</a>`}</div></div>
       <ol>
         <li><span>Crie uma <b>conta de servidor</b> com o código <code>${CODIGO_SERVIDOR}</code>. A primeira é a do <b>administrador</b>.</span></li>
         <li><span>Abra <b>outra aba</b> do site e crie uma <b>conta de aluno</b>. Cada aba guarda o seu próprio login.</span></li>
@@ -126,7 +125,7 @@ V.inicio = () => {
   <section class="band" id="sobre"><div class="wrap">
     <div class="sobre">
       <div>
-        <div class="sec-head" style="margin-bottom:22px"><h2>Um projeto de alunos do IFAM para o IFAM</h2></div>
+        <div class="mb-5 sec-head"><h2>Um projeto de alunos do IFAM para o IFAM</h2></div>
         <p class="sobre-txt">${esc(DOC.sobre.origem)}</p>
         <p class="sobre-missao"><b>Nossa missão:</b> ${esc(DOC.sobre.missao)}</p>
         <p class="sobre-txt">${esc(DOC.sobre.diferencial)}</p>
@@ -143,7 +142,7 @@ V.inicio = () => {
     </div>
   </div></section>
 
-  <section class="band alt" id="comecar" style="padding-top:0"><div class="wrap">
+  <section class="pt-0 band alt" id="comecar"><div class="wrap">
     <div class="fim">
       <h2>Pronto para ver funcionando?</h2>
       <p>Crie a conta de servidor, abra outra aba como aluno e siga o roteiro. Leva 5 minutos, e nada vem preenchido.</p>
@@ -236,7 +235,7 @@ function cadastroView(papel) {
       <div class="meter" id="c-meter" data-v="0" aria-hidden="true" style="margin:-10px 0 16px"><i></i><i></i><i></i><i></i></div>
       ${pwField('c-pw2', 'senha2', 'Confirmar senha', 'new-password', 'maxlength="64"')}
       <label class="check"><input type="checkbox" name="termos"> Entendo que é uma demonstração e que meus dados ficam salvos apenas neste navegador.</label>
-      <div class="field" style="margin:4px 0 18px">${fieldErr('termos')}</div>
+      <div class="mt-1 mb-4 mx-0 field">${fieldErr('termos')}</div>
       <button class="btn lg block" type="submit">Criar conta</button>
     </form>
     <p class="auth-alt">Já tem conta? <a href="#entrar">Entrar</a></p>`);
@@ -252,7 +251,7 @@ FORMS.cadastro = f => {
   const r = cadastrar(d);
   if (r.erros) { showErrors(f, r.erros); return; }
   if (r.pendente) {        // RN16: servidor novo espera a aprovação de um administrador
-    aposRota = () => modal('Pedido de conta enviado', `<p>A conta de <b>${esc(r.u.nome)}</b> (${esc(r.u.setor)}) foi criada e <b>aguarda a aprovação de um administrador</b>.</p><p style="margin:0">Peça para um administrador abrir <b>Usuários → Servidores</b> e aprovar. Depois disso, é só entrar.</p>`,
+    aposRota = () => modal('Pedido de conta enviado', `<p>A conta de <b>${esc(r.u.nome)}</b> (${esc(r.u.setor)}) foi criada e <b>aguarda a aprovação de um administrador</b>.</p><p class="m-0">Peça para um administrador abrir <b>Usuários → Servidores</b> e aprovar. Depois disso, é só entrar.</p>`,
       `<button class="btn" type="button" data-act="modal-close">Entendi</button>`);
     go('entrar'); return;
   }

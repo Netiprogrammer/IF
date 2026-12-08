@@ -32,8 +32,8 @@ async def rodar(b, URL, tag, vw, vh, esquema='light'):
         p.on('console', lambda m, n=n: erros.append(f'{tag}{n}: {m.text}') if m.type == 'error' and 'logo-ifam' not in m.text else None)
     movel = vw < 1100
 
-    async def abrir_filtros(p):                                # celular: filtros ficam atrás do botão "Filtros"
-        if await p.locator('.f-toggle').is_visible() and not await p.locator('.filters.aberto').count():
+    async def abrir_filtros(p):                                # prioridade, setor, tipo e responsável ficam atrás do botão "Filtros"
+        if not await p.locator('.filtros-mais.aberto').count():
             await p.click('.f-toggle'); await p.wait_for_timeout(100)
 
     async def fechar_folha(p):
@@ -99,6 +99,7 @@ async def rodar(b, URL, tag, vw, vh, esquema='light'):
     # ---------- secretaria atende ----------
     await A.bring_to_front(); await A.wait_for_timeout(600)
     ok('fila atualiza sozinha em outra aba', await A.locator('.trow').count() == 1)
+    ok('fila com visões e contagens', await A.locator('.visao').count() == 7 and '1' in await A.inner_text('.visao[aria-pressed=true]'))
     await A.locator('.trow').first.click(); await A.wait_for_timeout(250)
     await A.click('#dpanel >> text=Assumir chamado'); await A.wait_for_timeout(200)
     await A.fill('#d-txt', 'Olá, Ana. Envie uma foto do documento com foto, por favor.')
@@ -111,8 +112,11 @@ async def rodar(b, URL, tag, vw, vh, esquema='light'):
     ok('aviso ao aluno', await B.locator('.note.warn').count() >= 1)
     await B.fill('#ra', 'Segue o documento em anexo.')
     await B.set_input_files('form[data-form=resp-aluno] input[type=file]', files=[{'name': 'foto.jpg', 'mimeType': 'image/jpeg', 'buffer': b'\xff\xd8\xff\xe0 jpeg'}])
+    ok('seletor de arquivo mostra o nome escolhido', 'foto.jpg' in await B.inner_text('form[data-form=resp-aluno] .arq-nome'))
     await B.click('form[data-form=resp-aluno] button[type=submit]'); await B.wait_for_timeout(300)
     ok('aluno responde e volta para análise', 'Em análise' in await B.inner_text('.ph'))
+    tl = await B.inner_text('.tl')
+    ok('conversa do aluno sem eventos internos', 'Atribuído' not in tl and 'Status mudou para' in tl)
 
     # ---------- resolve e avalia ----------
     await A.bring_to_front(); await A.wait_for_timeout(600)
@@ -129,6 +133,7 @@ async def rodar(b, URL, tag, vw, vh, esquema='light'):
     # ---------- relatórios, tipos, usuários ----------
     await A.bring_to_front(); await A.goto(URL + '#relatorios'); await A.wait_for_timeout(400)
     ok('relatório de SLA', '100%' in await A.inner_text('.kpis'))
+    ok('gráficos de barras desenham', await A.evaluate("[...document.querySelectorAll('.bar .fl')].some(e => e.getBoundingClientRect().width > 4)"))
     ok('trilha de auditoria', 'Criou conta de aluno' in await A.inner_text('.audit'))
     await A.goto(URL + '#tipos'); await A.wait_for_timeout(300)
     await A.click('text=Novo tipo'); await A.fill('#ft-n', 'Atestado de vínculo'); await A.fill('#ft-s', '48'); await A.click('.mf >> text=Criar tipo'); await A.wait_for_timeout(250)
@@ -160,16 +165,16 @@ async def rodar(b, URL, tag, vw, vh, esquema='light'):
     await A.click('text=Chamado de balcão'); await A.fill('#fc-s', 'Declaração de vínculo'); await A.fill('#fc-d', 'Aluna pediu no balcão uma declaração de vínculo.')
     await A.click('.mf >> text=Registrar chamado'); await A.wait_for_timeout(300)
     await fechar_folha(A)
-    await abrir_filtros(A); await A.select_option('#f-status', ''); await A.wait_for_timeout(200)
+    await A.click('[data-act=visao][data-v=""]'); await A.wait_for_timeout(200)
     ok('balcão na fila', await A.locator('.trow').count() == 2)
     await A.fill('#f-q', 'vínculo'); await A.wait_for_timeout(400)
     n1 = await A.locator('.trow').count()
     await abrir_filtros(A); await A.select_option('#f-prio', 'Urgente'); await A.wait_for_timeout(200)
     n2 = await A.locator('.trow').count()
     ok('filtros e busca', n1 == 1 and n2 == 0)
-    ok('contador de filtros ativos', '2' in await A.inner_text('#f-ativos') if movel else True)
-    await A.click('.qhead >> text=Limpar filtros'); await A.wait_for_timeout(200)
-    await abrir_filtros(A); await A.select_option('#f-status', ''); await A.wait_for_timeout(200)
+    ok('contador de filtros ativos', '1' in await A.inner_text('#f-ativos'))
+    await A.click('#filtros-mais >> text=Limpar filtros'); await A.wait_for_timeout(200)
+    await A.click('[data-act=visao][data-v=""]'); await A.wait_for_timeout(200)
     await A.locator('.trow:has-text("Declaração de vínculo")').click(); await A.wait_for_timeout(250)
     opts = await A.locator('#d-st option').all_inner_texts()
     ok('só transições válidas no status', 'Aberto' not in opts and 'Fechado' not in opts and 'Resolvido' in opts)
@@ -239,7 +244,7 @@ async def rodar(b, URL, tag, vw, vh, esquema='light'):
     id_novo = B.url.split('#chamado-')[-1]
     await B.fill('#ra', 'Texto que o aluno ainda está escrevendo'); await B.click('h1')
     await A.bring_to_front(); await A.goto(URL + '#secretaria'); await A.wait_for_timeout(400)
-    await abrir_filtros(A); await A.select_option('#f-status', ''); await A.wait_for_timeout(200)
+    await A.click('[data-act=visao][data-v=""]'); await A.wait_for_timeout(200)
     await A.locator('.trow:has-text("clique duplo")').click(); await A.wait_for_timeout(250)
     await A.fill('#d-txt', 'Rascunho da secretaria'); await A.click('#dpanel h2')
     await A.evaluate("id => { act(DB.chamados.find(c => c.id === id), eu().id, 'nota', 'nota interna de teste'); salvar(); }", id_novo)
@@ -257,6 +262,7 @@ async def rodar(b, URL, tag, vw, vh, esquema='light'):
     await fechar_folha(A)
     await A.evaluate("""() => { const al = DB.usuarios.find(u => u.papel === 'aluno'), t = DB.tipos[0];
         for (let i = 0; i < 130; i++) novoChamado({ alunoId: al.id, tipoId: t.id, assunto: 'Carga ' + i, descricao: 'Chamado de carga para testar a fila.' }, eu().id);
+        novoChamado({ alunoId: al.id, tipoId: t.id, assunto: 'Carga Declaraçãoparaentregarnaempresadoestágiocomurgênciamáximaporfavor', descricao: 'Assunto sem espaços para testar a quebra de linha.' }, eu().id);
         salvar(); render(); }""")
     await A.wait_for_timeout(300)
     ok('fila mostra 100 por vez', await A.locator('.trow').count() == 100 and 'de' in await A.inner_text('#lcount'))
@@ -264,6 +270,8 @@ async def rodar(b, URL, tag, vw, vh, esquema='light'):
     ok('"Mostrar mais" carrega o restante', await A.locator('.trow').count() > 100 and await A.locator('[data-act=mais-fila]').count() == 0)
     await A.fill('#f-q', 'Carga 12'); await A.wait_for_timeout(400)
     ok('busca encontra chamado fora da primeira página', await A.locator('.trow:has-text("Carga 12")').count() >= 1)
+    await A.fill('#f-q', 'Declaraçãopara'); await A.wait_for_timeout(400)
+    ok('assunto sem espaços não estica a fila', await A.locator('.trow').count() == 1 and await A.evaluate('document.documentElement.scrollWidth') <= vw)
     await A.fill('#f-q', ''); await A.wait_for_timeout(400)
     ok('novo filtro volta para a primeira página', await A.locator('.trow').count() == 100)
     await A.evaluate("() => { DB.chamados = DB.chamados.filter(c => !c.assunto.startsWith('Carga ')); salvar(); render(); }")
@@ -318,7 +326,7 @@ async def rodar(b, URL, tag, vw, vh, esquema='light'):
         await D.click('#m-ok'); await D.wait_for_timeout(1200)
         ok('após restaurar, pede login com conta do backup', D.url.endswith('#entrar'))
         await D.fill('#l-id', 'marcia@ifam.edu.br'); await D.fill('#l-pw', 'senha1234'); await D.click('form button[type=submit]'); await D.wait_for_timeout(500)
-        await D.select_option('#f-status', ''); await D.wait_for_timeout(200)
+        await D.click('[data-act=visao][data-v=""]'); await D.wait_for_timeout(200)
         ok('chamados restaurados no outro navegador', await D.evaluate('DB.chamados.length') == n_chamados and await D.locator('.trow').count() >= 1)
         await D.fill('#f-q', 'estágio'); await D.wait_for_timeout(300); await D.locator('.trow').first.click(); await D.wait_for_timeout(300)
         async with D.expect_download() as dl:

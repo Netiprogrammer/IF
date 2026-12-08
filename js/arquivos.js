@@ -87,6 +87,17 @@ const filesHtml = (l, rm) => l.map((f, i) => {
   return `<li>${ICON.clip}<span class="fnome">${esc(f.nome)}</span><small>${fmtKB(f.tam)}${quem}</small>${acoes}</li>`;
 }).join('');
 
+/** Seletor de arquivo com o visual do sistema: o nativo aparece no idioma do navegador ("Choose File")
+    e sem estilo. O <input type="file"> continua no rótulo, alcançável por teclado e leitor de tela. */
+const campoArquivo = ({ id = '', name = '', multiple = false, rotulo = 'Escolher arquivo', aria = '', semNome = false }) =>
+  `<span class="arq-campo"><label class="btn sec arq-btn">${ICON.clip}<span>${rotulo}</span><input class="arq-input" type="file"${id ? ` id="${id}"` : ''}${name ? ` name="${name}"` : ''}${multiple ? ' multiple' : ''} accept="${ACEITA}"${aria ? ` aria-label="${aria}"` : ''}></label>${semNome ? '' : '<span class="arq-nome" aria-live="polite">Nenhum arquivo escolhido</span>'}</span>`;
+CHANGE.push(el => {
+  if (!el.matches?.('.arq-input')) return;
+  const nome = el.closest('.arq-campo')?.querySelector('.arq-nome'); if (!nome) return;
+  const n = el.files.length;
+  nome.textContent = !n ? 'Nenhum arquivo escolhido' : n === 1 ? el.files[0].name : `${n} arquivos`;
+});
+
 /** Procura o registro do anexo nos chamados que o usuário pode ver (autorização também na leitura). */
 function anexoVisivel(id) {
   for (const c of visiveis(eu())) { const a = c.anexos.find(x => x.id === id); if (a) return a; }

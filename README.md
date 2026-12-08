@@ -54,7 +54,7 @@ Para levar os dados a outro computador: **Minha conta → Exportar backup** e, n
 | Verificação | Ferramenta | Resultado |
 |---|---|---|
 | Testes de unidade das regras (SHA-256, prazos em dias úteis e feriados, pausa, estados, login, permissões por setor, concorrência entre abas, novidades, auditoria, indicadores) | `node:test` | 27 testes |
-| Teste de ponta a ponta: aluno e dois servidores de setores diferentes em abas separadas, no computador, no celular e no modo escuro, incluindo a página inicial, anexos (upload, arquivo falso recusado, download), backup restaurado num navegador vazio, dados LGPD, novidades, clique duplo, textos preservados entre abas, botão Voltar do celular e fila com mais de 100 chamados | Playwright | 248 verificações |
+| Teste de ponta a ponta: aluno e dois servidores de setores diferentes em abas separadas, no computador, no celular e no modo escuro, incluindo a página inicial, anexos (upload, arquivo falso recusado, download), backup restaurado num navegador vazio, dados LGPD, novidades, clique duplo, textos preservados entre abas, botão Voltar do celular e fila com mais de 100 chamados | Playwright | 263 verificações |
 | Acessibilidade WCAG 2.1 AA em todas as telas, temas claro e escuro | axe-core | 0 violações |
 
 ```bash

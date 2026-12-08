@@ -61,6 +61,12 @@ verificado pelo `tests/acessibilidade.py` nos dois temas.
 
 ## 5. Layout
 
+- **Espaçamento em escala** (4 · 8 · 12 · 16 · 24 px): use as classes `mt-*`, `mb-*`, `g-*`
+  (`mt-3` = 12 px) em vez de `style="margin:…"` no HTML. Margem avulsa é a principal fonte de
+  desalinhamento entre telas.
+- **Telas de trabalho** (fila, lista do aluno): o conteúdo aparece na primeira tela. Contagens
+  ficam nas abas/visões que filtram, não em cartões grandes repetindo a mesma informação.
+
 - Conteúdo alinhado à esquerda, largura máxima de 1200 px, margens laterais iguais.
 - Uma ideia por seção; o título (h2) nomeia a coisa, sem rótulo pequeno em cima ("eyebrow").
 - Seções alternam `--bg` e `--surface`; separação por filete, não por sombra.
@@ -93,4 +99,5 @@ Base: *design-motion-principles* (Emil Kowalski, Jakub Krehel, Jhey Tompkins).
 2. Funciona em 360 px, 768 px e 1440 px, claro e escuro, sem rolagem lateral?
 3. Navega só pelo teclado, com foco visível? `npm run test:a11y` sem violações?
 4. Algum rótulo em CAIXA-ALTA, seta no botão, glow, loop ou fade ao rolar? Remova.
-5. Os testes passam? (`npm test` e `python3 tests/e2e.py`)
+5. Algum `style="…"` novo no HTML? Use os componentes e a escala de espaçamento.
+6. Os testes passam? (`npm test` e `python3 tests/e2e.py`)

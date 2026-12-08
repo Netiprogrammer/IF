@@ -10,11 +10,11 @@ const ROTAS_SERVIDOR = ['secretaria', 'relatorios', 'tipos', 'usuarios'];
 const TITULOS = {
   inicio: 'SolicitaIF — solicitações acadêmicas com protocolo e prazo', entrar: 'Entrar', cadastro: 'Criar conta', 'cadastro-servidor': 'Criar conta de servidor',
   aluno: 'Meus chamados', 'aluno-nova': 'Nova solicitação', conta: 'Minha conta',
-  secretaria: 'Fila de chamados', relatorios: 'Relatórios', tipos: 'Tipos e SLA', usuarios: 'Usuários', projeto: 'Documentação do projeto'
+  secretaria: 'Fila de chamados', relatorios: 'Relatórios', tipos: 'Tipos e prazos', usuarios: 'Usuários', projeto: 'Documentação do projeto'
 };
 let voltarPara = null, rolarPara = null;
 let aposRota = null;
-let abrirNaFila = null;   // id do chamado que um servidor abriu por link: selecionado quando a fila aparecer   // ação a executar depois da próxima troca de página (ex.: abrir um aviso)
+   // ação a executar depois da próxima troca de página (ex.: abrir um aviso)
 
 /** Navega para uma rota (ou só redesenha, se já estiver nela). */
 function go(r) { if (location.hash === '#' + r) render(); else location.hash = r; }
@@ -55,7 +55,7 @@ function render(opts = {}) {
   // servidor que abre o link de um chamado (#chamado-…) vê esse chamado no painel da secretaria
   if (r.startsWith('chamado-') && u?.papel === 'servidor') {
     const c = chamado(r.slice(8));
-    if (c && PODE.verChamado(u, c)) abrirNaFila = c.id;
+    if (c && PODE.verChamado(u, c)) Fila.abrirDepois(c.id);
     else toast('Esse chamado não existe ou é de outro setor.', true);
     go('secretaria'); return;
   }
@@ -68,13 +68,7 @@ function render(opts = {}) {
   $('#root').innerHTML = r.startsWith('chamado-') ? viewChamado(r.slice(8)) : V[r]();
   if (campos) restaurarCampos(campos);
   ultimaRota = r;
-  if (r === 'secretaria') refreshSec();
-  if (r === 'secretaria' && abrirNaFila) {
-    const id = abrirNaFila; abrirNaFila = null;
-    if (!filtrar().some(x => x.id === id)) { F = { ...F0, status: '' }; salvarF(); refreshSec(); }   // filtro escondia o chamado
-    ACT.sel({ dataset: { id } });
-    $(`.trow[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' });
-  }
+  if (r === 'secretaria') Fila.aoEntrar();
   if (r === 'projeto') desenharUML();
   syncLock();
   tituloAba(r);
@@ -83,12 +77,12 @@ function render(opts = {}) {
 /* ---------- ações globais ---------- */
 ACT['modal-close'] = () => closeModal();
 ACT['modal-bg'] = (b, e) => { if (e.target === b) closeModal(); };
-ACT.sair = () => { encerrarSessao(); sel = null; toast('Você saiu da sua conta.'); go('inicio'); };
+ACT.sair = () => { encerrarSessao(); Fila.esquecerSelecao(); toast('Você saiu da sua conta.'); go('inicio'); };
 ACT.reset = async () => {
   if (!ehAdmin(eu())) { toast('Somente o administrador apaga os dados do sistema.', true); return; }
   if (!await confirmar('Apagar todos os dados?', 'Todas as contas, chamados e registros deste navegador serão apagados. O catálogo de tipos volta ao padrão. Não dá para desfazer.', 'Apagar tudo', true)) return;
   DB = novoBanco(); salvar(); ARQ.limpar().catch(() => {});
-  store.del(RECENT_KEY); store.del(FKEY); F = { ...F0 }; sel = null;
+  store.del(RECENT_KEY); store.del(FKEY); Fila.reiniciar();
   Object.keys(localStorage).filter(k => k.startsWith('solicitaif:rascunho:')).forEach(k => store.del(k));
   sessao = null; store.del(SESS_KEY, 'session'); store.del(SESS_KEY);
   toast('Dados apagados. O sistema voltou ao estado inicial.'); go('inicio');
@@ -150,7 +144,7 @@ for (const tipo of ['keydown', 'keyup']) document.addEventListener(tipo, e => {
 });
 addEventListener('hashchange', () => {
   closeModal(true);
-  if (innerWidth <= 1100) sel = null;   // no celular, a fila abre sempre na lista
+  if (innerWidth <= 1100) Fila.esquecerSelecao();   // no celular, a fila abre sempre na lista
   render();
   scrollTo(0, 0);
   if (aposRota) { const f = aposRota; aposRota = null; f(); return; }
@@ -162,7 +156,7 @@ addEventListener('resize', () => syncLock());
    Abrir um deles empilha uma entrada no histórico (mesmo endereço); voltar a remove. */
 addEventListener('popstate', () => {
   if ($('.sheet-menu')) { $('.sheet-menu').remove(); syncLock(); return; }
-  if ($('#dpanel.open') && innerWidth <= 1100) { const id = sel; sel = null; refreshDetail(); $$('.trow').forEach(r => r.setAttribute('aria-current', 'false')); $(`.trow[data-id="${id}"]`)?.focus(); }
+  if ($('#dpanel.open') && innerWidth <= 1100) Fila.fecharDetalheMovel();
 });
 
 /* ---------- sincronização entre abas ----------
@@ -173,8 +167,8 @@ function atualizarTela() {
   if (overlayOpen()) return;
   const r = rotaAtual();
   if (r === 'secretaria' && $('#rows')) {
-    if (digitando() && $('#dpanel')?.contains(document.activeElement)) { $('#kpis').innerHTML = kpisSec(); return; }
-    if (!digitando()) { refreshSec(); atualizarContadores(); }
+    const noPainel = digitando() && $('#dpanel')?.contains(document.activeElement);
+    if (noPainel || !digitando()) Fila.atualizar(noPainel);
     return;
   }
   if (!digitando()) render();
