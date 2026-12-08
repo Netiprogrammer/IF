@@ -87,7 +87,7 @@ ACT.sair = () => { encerrarSessao(); sel = null; toast('Você saiu da sua conta.
 ACT.reset = async () => {
   if (!ehAdmin(eu())) { toast('Somente o administrador apaga os dados do sistema.', true); return; }
   if (!await confirmar('Apagar todos os dados?', 'Todas as contas, chamados e registros deste navegador serão apagados. O catálogo de tipos volta ao padrão. Não dá para desfazer.', 'Apagar tudo', true)) return;
-  DB = novoBanco(); salvar();
+  DB = novoBanco(); salvar(); ARQ.limpar().catch(() => {});
   store.del(RECENT_KEY); store.del(FKEY); F = { ...F0 }; sel = null;
   Object.keys(localStorage).filter(k => k.startsWith('solicitaif:rascunho:')).forEach(k => store.del(k));
   sessao = null; store.del(SESS_KEY, 'session'); store.del(SESS_KEY);
@@ -101,7 +101,7 @@ document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]');
   if (g) { go(g.dataset.go); return; }
   const b = e.target.closest('[data-act]');
-  if (b && ACT[b.dataset.act]) ACT[b.dataset.act](b, e);
+  if (b && ACT[b.dataset.act]) { sincronizar(); ACT[b.dataset.act](b, e); }
 });
 document.addEventListener('submit', e => {
   const f = e.target, k = f.dataset.form;
@@ -110,11 +110,12 @@ document.addEventListener('submit', e => {
   if (f.dataset.enviando) return;                 // duplo clique ou Enter duplo não envia duas vezes
   f.dataset.enviando = '1';
   setTimeout(() => { delete f.dataset.enviando; }, 700);
+  sincronizar();
   FORMS[k](f, e);
   // erro de validação: o usuário precisa poder corrigir e reenviar na hora
   if (f.isConnected && f.querySelector('[aria-invalid="true"], .form-err:not(.hide)')) delete f.dataset.enviando;
 });
-document.addEventListener('change', e => CHANGE.forEach(fn => fn(e.target)));
+document.addEventListener('change', e => { sincronizar(); CHANGE.forEach(fn => fn(e.target)); });
 document.addEventListener('input', e => INPUT.forEach(fn => fn(e.target)));
 document.addEventListener('keydown', e => {
   const m = $('#modal-root .modal');
@@ -182,7 +183,7 @@ function atualizarTela() {
 addEventListener('storage', e => {
   if (e.key === DB_KEY) { carregar(); if (!eu() && rotaAtual() !== 'inicio' && !['entrar', 'cadastro', 'cadastro-servidor'].includes(rotaAtual())) { go('entrar'); return; } atualizarTela(); }
 });
-setInterval(() => { if (fecharVencidos()) salvar(); atualizarTela(); }, 60e3);
+setInterval(() => { sincronizar(); if (fecharVencidos()) salvar(); atualizarTela(); }, 60e3);
 
 /* ---------- app instalável (PWA) ----------
    Só registra em HTTPS ou localhost; em ambientes que bloqueiam, segue sem. */

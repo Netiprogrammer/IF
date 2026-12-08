@@ -66,6 +66,11 @@ function podeTransitar(de, para, papel = 'servidor') {
 }
 
 let DB;
+/* Concorrência entre abas (controle otimista): cada gravação aumenta DB.rev e publica o número
+   em REV_KEY. Antes de cada ação a aba confere se outra aba gravou depois dela (sincronizar);
+   na gravação, se ainda assim houver uma revisão mais nova, não sobrescreve: recarrega e avisa. */
+const REV_KEY = 'solicitaif:rev';
+let revBase = 0;
 
 function novoBanco() {
   return {
@@ -73,17 +78,27 @@ function novoBanco() {
     usuarios: [],
     tipos: TIPOS_PADRAO.map(([nome, depto, slaH, docs]) => ({ id: uid('t'), nome, depto, slaH, docs, ativo: true })),
     chamados: [],
-    logs: []
+    logs: [],
+    semExpediente: [],   // dias sem expediente cadastrados pelo administrador (recesso, feriado transferido)
+    calendario: 2        // prazos em dias úteis
   };
 }
 /** Carrega o banco do navegador, descarta formatos antigos e aplica rotinas automáticas. */
 function carregar() {
+  const rev = +(store.get(REV_KEY) || 0);                // lida antes do banco: numa corrida, o erro é acusar conflito, nunca sobrescrever
   const d = store.get(DB_KEY);
   const valido = d && d.v === 3 && ['usuarios', 'tipos', 'chamados', 'logs'].every(k => Array.isArray(d[k]));
   DB = valido ? d : novoBanco();
+  revBase = Math.max(DB.rev || 0, rev);                 // esta aba tem tudo o que estava gravado até aqui
   ['solicitaif:v1', 'solicitaif:v2', 'solicitaif:rascunho'].forEach(k => store.del(k));   // versões antigas do protótipo
+  let ajustou = false;
+  if (!Array.isArray(DB.semExpediente)) { DB.semExpediente = []; ajustou = true; }
+  if (DB.calendario !== 2) {                       // prazos antigos eram em horas corridas: recalcula em dias úteis
+    DB.chamados.filter(c => !c.resolvidoEm && c.status !== 'Cancelado').forEach(c => { c.prazo = calcPrazo(c); });
+    DB.calendario = 2; ajustou = true;
+  }
   const fechou = fecharVencidos(), migrou = garantirAdmin();
-  if (!valido || fechou || migrou) salvar();
+  if (!valido || fechou || migrou || ajustou) salvar();
 }
 /** RN08: chamados resolvidos há mais de 7 dias sem resposta do aluno são fechados pelo sistema. */
 function fecharVencidos() {
@@ -99,7 +114,26 @@ function fecharVencidos() {
   return n;
 }
 function salvar() {
-  if (!store.set(DB_KEY, DB)) toast('Não foi possível salvar no navegador (modo privado?). Os dados valem só até fechar a aba.', true);
+  const guardada = +(store.get(REV_KEY) || 0);
+  if (guardada > revBase) {                               // outra aba gravou no mesmo instante: não apaga a mudança dela
+    carregar();
+    toast('Outra aba alterou os dados no mesmo instante. Confira a tela e refaça a última ação.', true);
+    return false;
+  }
+  DB.rev = Math.max(guardada, revBase) + 1;
+  if (!store.set(DB_KEY, DB)) {
+    toast(store.erro?.name === 'QuotaExceededError'
+      ? 'O espaço do navegador para o SolicitaIF acabou. O administrador pode exportar um backup e excluir chamados antigos.'
+      : 'Não foi possível salvar no navegador (modo privado?). Os dados valem só até fechar a aba.', true);
+    return false;
+  }
+  store.set(REV_KEY, DB.rev); revBase = DB.rev;
+  return true;
+}
+/** Chamado no início de cada ação do usuário: traz a versão mais nova se outra aba gravou e o aviso ainda não chegou. */
+function sincronizar() {
+  if (+(store.get(REV_KEY) || 0) > revBase) { carregar(); return true; }
+  return false;
 }
 
 /* ---------- consultas ---------- */
@@ -145,26 +179,83 @@ function registrar(autorId, acao) {
   if (DB.logs.length > 300) DB.logs.length = 300;
 }
 
+/* ---------- calendário de expediente (RN22) ----------
+   O prazo só corre em dias úteis. Fonte: Portaria MGI nº 11.460/2025 (feriados nacionais
+   e pontos facultativos federais), que manda os órgãos federais observarem também os
+   feriados estaduais e municipais do local; Lei Orgânica e decretos do Município de Manaus. */
+const FERIADOS_FIXOS = {
+  '01-01': 'Confraternização Universal', '04-21': 'Tiradentes', '05-01': 'Dia do Trabalho',
+  '09-05': 'Elevação do Amazonas à categoria de Província', '09-07': 'Independência do Brasil',
+  '10-12': 'Nossa Senhora Aparecida', '10-24': 'Aniversário de Manaus', '11-02': 'Finados',
+  '11-15': 'Proclamação da República', '11-20': 'Dia Nacional de Zumbi e da Consciência Negra',
+  '12-08': 'Nossa Senhora da Conceição (Manaus)', '12-25': 'Natal'
+};
+/** Domingo de Páscoa (algoritmo de Meeus/Jones/Butcher) — base dos feriados móveis. */
+function pascoa(ano) {
+  const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(ano, mes - 1, dia);
+}
+const chaveDia = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const _feriados = {};
+function feriadosDoAno(ano) {
+  if (_feriados[ano]) return _feriados[ano];
+  const m = {};
+  for (const [md, nome] of Object.entries(FERIADOS_FIXOS)) m[`${ano}-${md}`] = nome;
+  const p = pascoa(ano), movel = (n, nome) => { m[chaveDia(new Date(ano, p.getMonth(), p.getDate() + n))] = nome; };
+  movel(-48, 'Carnaval'); movel(-47, 'Carnaval'); movel(-2, 'Paixão de Cristo'); movel(60, 'Corpus Christi');
+  return (_feriados[ano] = m);
+}
+/** Motivo de não haver expediente no dia (fim de semana, feriado ou dia cadastrado pelo administrador); '' se é dia útil. */
+function semExpediente(d) {
+  const dt = d instanceof Date ? d : new Date(d), k = chaveDia(dt), w = dt.getDay();
+  const extra = (DB?.semExpediente || []).find(x => x.data === k);
+  if (extra) return extra.motivo;
+  const feriado = feriadosDoAno(dt.getFullYear())[k];
+  if (feriado) return feriado;
+  return w === 0 ? 'Domingo' : w === 6 ? 'Sábado' : '';
+}
+const fimDoDia = t => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(); };
+/** Tempo útil (ms) entre dois instantes: dias sem expediente não contam. */
+function utilEntre(a, b) {
+  let t = a, total = 0;
+  for (let i = 0; t < b && i < 20000; i++) { const ate = Math.min(fimDoDia(t), b); if (!semExpediente(t)) total += ate - t; t = ate; }
+  return total;
+}
+/** Instante em que se completam `ms` de tempo útil a partir de `a`. */
+function somarUteis(a, ms) {
+  let t = a, resto = ms;
+  for (let i = 0; i < 20000; i++) {
+    const fim = fimDoDia(t);
+    if (!semExpediente(t)) { if (t + resto <= fim) return t + resto; resto -= fim - t; }
+    t = fim;
+  }
+  return t;
+}
+
 /* ---------- prazos (SLA) ---------- */
-const calcPrazo = c => c.criadoEm + tipo(c.tipoId).slaH * PFAT[c.prioridade] * H + (c.pausado || 0);
-/** Prazo efetivo: enquanto aguarda o aluno, o relógio do SLA fica parado. */
-const prazoEf = c => c.prazo + (c.pausaDesde ? Date.now() - c.pausaDesde : 0);
+const slaMs = c => tipo(c.tipoId).slaH * PFAT[c.prioridade] * H;
+const calcPrazo = c => somarUteis(c.criadoEm, slaMs(c) + (c.pausado || 0));
+/** Prazo efetivo: enquanto aguarda o aluno, o relógio do SLA fica parado (o tempo útil restante é preservado). */
+const prazoEf = c => c.pausaDesde ? somarUteis(Math.max(Date.now(), c.pausaDesde), utilEntre(c.pausaDesde, c.prazo)) : c.prazo;
 
 function sla(c) {
   if (c.status === 'Cancelado') return { k: 'na', txt: 'Cancelado' };
   if (c.resolvidoEm) return c.resolvidoEm <= c.prazo ? { k: 'ok', txt: 'No prazo', fim: 1 } : { k: 'bad', txt: 'Fora do prazo', fim: 1 };
   if (c.pausaDesde) return { k: 'pause', txt: 'SLA pausado', pausa: 1 };
-  const left = c.prazo - Date.now(), total = c.prazo - c.criadoEm - (c.pausado || 0);
+  const agora = Date.now(), left = c.prazo - agora;
   if (left < 0) return { k: 'bad', txt: 'Vencido há ' + dur(left), venc: 1 };
-  if (left < total * REGRAS.RISCO_FRACAO || left < REGRAS.RISCO_MIN_H * H) return { k: 'warn', txt: 'Vence em ' + dur(left), risco: 1 };
+  const util = utilEntre(agora, c.prazo);                 // risco medido em tempo útil: sexta à noite com prazo na segunda não é "folga"
+  if (util < slaMs(c) * REGRAS.RISCO_FRACAO || util < REGRAS.RISCO_MIN_H * H) return { k: 'warn', txt: 'Vence em ' + dur(left), risco: 1 };
   return { k: 'ok', txt: 'Faltam ' + dur(left) };
 }
 /** Fração do prazo já consumida (0–1), para a barra de progresso. */
 function consumo(c) {
   if (c.resolvidoEm || c.status === 'Cancelado') return 1;
-  const total = c.prazo - c.criadoEm - (c.pausado || 0);
-  const gasto = (c.pausaDesde || Date.now()) - c.criadoEm - (c.pausado || 0);
-  return Math.max(0, Math.min(1, gasto / total));
+  const gasto = utilEntre(c.criadoEm, c.pausaDesde || Date.now()) - (c.pausado || 0);
+  return Math.max(0, Math.min(1, gasto / slaMs(c)));
 }
 
 /* ---------- chamados ---------- */
@@ -185,6 +276,26 @@ function novoChamado(d, autorId) {
   log(c, autorId, 'criado', autorId === c.alunoId ? 'Solicitação aberta pelo portal do aluno.' : 'Chamado registrado no balcão de atendimento.');
   return c;
 }
+/* ---------- novidades (RF28): o que mudou desde a última vez que a pessoa abriu o chamado ----------
+   Guardado por pessoa, fora do banco: abrir um chamado não é uma alteração do sistema. */
+const VISTO_KEY = id => 'solicitaif:visto:' + id;
+function vistos(u) {
+  let m = store.get(VISTO_KEY(u.id));
+  if (!m || typeof m !== 'object') { m = { _desde: Date.now() }; store.set(VISTO_KEY(u.id), m); }   // só conta o que acontecer daqui em diante
+  return m;
+}
+/** Há registro de outra pessoa (ou do sistema) depois da última visita? Notas internas não contam para o aluno. */
+function naoLido(c, u, m = vistos(u)) {
+  if (!u) return false;
+  const desde = m[c.id] ?? (u.papel === 'aluno' ? Math.max(m._desde, c.criadoEm) : m._desde);
+  return c.eventos.some(e => e.em > desde && e.autorId !== u.id && !(u.papel === 'aluno' && e.interno));
+}
+function marcarVisto(c, u) {
+  if (!c || !u) return;
+  const m = vistos(u);
+  if (naoLido(c, u, m) || !(c.id in m)) { m[c.id] = Date.now(); store.set(VISTO_KEY(u.id), m); }
+}
+
 function log(c, autorId, k, txt, interno = false) {
   const u = autorId && usuario(autorId);
   c.eventos.push({ id: uid('e'), em: Date.now(), autorId: autorId || null, autor: u ? u.nome : 'Sistema', papel: u ? u.papel : 'sistema', k, txt, interno });
@@ -194,6 +305,8 @@ function log(c, autorId, k, txt, interno = false) {
  *  Devolve true se algo mudou. */
 function act(c, autorId, k, v) {
   const at = Date.now();
+  // sempre altera o chamado do banco atual: uma referência guardada antes de recarregar (outra aba) não perde a mudança
+  c = DB.chamados.find(x => x.id === c.id) || c;
   /* Autorização (RN15): servidor só mexe em chamados que pode atender;
      aluno só nos próprios, e apenas respondendo, anexando, avaliando ou mudando status. */
   const autor = autorId ? usuario(autorId) : null;
@@ -205,7 +318,7 @@ function act(c, autorId, k, v) {
       const papel = autorId ? (usuario(autorId)?.papel || 'servidor') : 'sistema';
       if (c.status === v || !podeTransitar(c.status, v, papel === 'sistema' ? 'servidor' : papel)) return false;
       const de = c.status; c.status = v;
-      if (de === 'Aguardando aluno' && c.pausaDesde) { const d = at - c.pausaDesde; c.pausado += d; c.prazo += d; c.pausaDesde = null; }
+      if (de === 'Aguardando aluno' && c.pausaDesde) { c.pausado += utilEntre(c.pausaDesde, at); c.prazo = calcPrazo(c); c.pausaDesde = null; }
       if (v === 'Aguardando aluno') c.pausaDesde = at;
       if ((v === 'Resolvido' || v === 'Fechado') && !c.resolvidoEm) c.resolvidoEm = at;
       if (!FINAL.has(v)) c.resolvidoEm = null;
@@ -253,7 +366,7 @@ function indicadores(lista = DB.chamados) {
     aguardando: ativos.filter(c => c.status === 'Aguardando aluno'),
     resolvidos: fin.length, noPrazo,
     pctSla: fin.length ? Math.round(noPrazo / fin.length * 100) : null,
-    tempoMedio: fin.length ? fin.reduce((s, c) => s + (c.resolvidoEm - c.criadoEm - (c.pausado || 0)), 0) / fin.length : null,
+    tempoMedio: fin.length ? fin.reduce((s, c) => s + Math.max(0, utilEntre(c.criadoEm, c.resolvidoEm) - (c.pausado || 0)), 0) / fin.length : null,
     media: notas.length ? notas.reduce((s, c) => s + c.avaliacao, 0) / notas.length : null,
     nAval: notas.length
   };

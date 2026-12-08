@@ -35,7 +35,7 @@ const store = {
   },
   set(k, v, kind = 'local') {
     mem[kind][k] = v;
-    try { area(kind).setItem(k, JSON.stringify(v)); return true; } catch { return false; }
+    try { area(kind).setItem(k, JSON.stringify(v)); store.erro = null; return true; } catch (e) { store.erro = e; return false; }
   },
   del(k, kind = 'local') { delete mem[kind][k]; try { area(kind).removeItem(k); } catch { /* ignora */ } }
 };
@@ -55,7 +55,8 @@ function dur(ms) {
   return Math.round(ms / (24 * H)) + ' dias';
 }
 const rel = ts => (Date.now() - ts < 6e4 ? 'agora mesmo' : 'há ' + dur(Date.now() - ts));
-const slaTxt = h => (h < 48 ? h + ' horas' : Math.round(h / 24) + ' dias');
+/** Prazo em tempo útil: 72 → "3 dias úteis", 54 → "54 horas úteis". */
+const slaTxt = h => { h = Math.round(h); return h % 24 ? `${h} horas úteis` : h === 24 ? '1 dia útil' : `${h / 24} dias úteis`; };
 
 /* ---------- texto ---------- */
 const initials = n => String(n || '?').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase();

@@ -7,7 +7,7 @@ Uso:
     pip install playwright && python -m playwright install chromium
     python tests/e2e.py            # sobe um servidor local sozinho
 """
-import asyncio, functools, http.server, os, socketserver, sys, threading
+import asyncio, functools, http.server, json, os, socketserver, sys, threading
 from playwright.async_api import async_playwright
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -70,9 +70,18 @@ async def rodar(b, URL, tag, vw, vh, esquema='light'):
     await B.fill('#n-desc', 'Preciso do histórico atualizado para entregar na empresa do estágio.')
     await B.reload(); await B.wait_for_timeout(400)
     ok('rascunho salvo', await B.input_value('#n-assunto') == 'Histórico para estágio <b>x</b>')
-    await B.set_input_files('#n-file', files=[{'name': 'rg.pdf', 'mimeType': 'application/pdf', 'buffer': b'%PDF teste'}])
+    await B.set_input_files('#n-file', files=[{'name': 'virus.pdf', 'mimeType': 'application/pdf', 'buffer': b'MZ\x90\x00 executavel'}])
+    await B.wait_for_timeout(300)
+    ok('arquivo falso (.exe renomeado) recusado', await B.locator('#n-files li').count() == 0 and 'não corresponde' in await B.inner_text('#toasts'))
+    await B.set_input_files('#n-file', files=[{'name': 'rg.pdf', 'mimeType': 'application/pdf', 'buffer': b'%PDF-1.4 teste'}])
+    await B.wait_for_timeout(300)
+    ok('anexo guardado no navegador', await B.locator('#n-files li').count() == 1 and await B.evaluate("ARQ.chaves().then(k => k.length)") == 1)
     await B.check('input[name=decl]'); await B.click('form[data-form=nova] button[type=submit]'); await B.wait_for_timeout(400)
     ok('chamado criado', '#chamado-' in B.url)
+    async with B.expect_download() as dl:
+        await B.click('.files >> text=Baixar')
+    d = await dl.value
+    ok('aluno baixa o próprio anexo com o conteúdo original', d.suggested_filename == 'rg.pdf' and open(await d.path(), 'rb').read() == b'%PDF-1.4 teste')
     ok('XSS escapado', await B.locator('h1 b').count() == 0)
 
     # ---------- secretaria atende ----------
@@ -89,15 +98,19 @@ async def rodar(b, URL, tag, vw, vh, esquema='light'):
     await B.bring_to_front(); await B.wait_for_timeout(500)
     ok('aviso ao aluno', await B.locator('.note.warn').count() >= 1)
     await B.fill('#ra', 'Segue o documento em anexo.')
-    await B.set_input_files('form[data-form=resp-aluno] input[type=file]', files=[{'name': 'foto.jpg', 'mimeType': 'image/jpeg', 'buffer': b'xx'}])
+    await B.set_input_files('form[data-form=resp-aluno] input[type=file]', files=[{'name': 'foto.jpg', 'mimeType': 'image/jpeg', 'buffer': b'\xff\xd8\xff\xe0 jpeg'}])
     await B.click('form[data-form=resp-aluno] button[type=submit]'); await B.wait_for_timeout(300)
     ok('aluno responde e volta para análise', 'Em análise' in await B.inner_text('.ph'))
 
     # ---------- resolve e avalia ----------
     await A.bring_to_front(); await A.wait_for_timeout(600)
     if await A.locator('#dpanel .sb').count() == 0: await A.locator('.trow').first.click()
-    await A.fill('#d-txt', 'Histórico enviado para o seu e-mail.'); await A.click('#dpanel >> text=Enviar e resolver'); await A.wait_for_timeout(250)
+    ok('secretaria vê os anexos do aluno', await A.locator('#dpanel .files li').count() == 2)
+    await A.fill('#d-txt', 'Segue o seu histórico assinado.')
+    await A.set_input_files('#d-arq', files=[{'name': 'historico.pdf', 'mimeType': 'application/pdf', 'buffer': b'%PDF-1.7 historico'}])
+    await A.click('#dpanel >> text=Enviar e resolver'); await A.wait_for_timeout(400)
     await B.bring_to_front(); await B.reload(); await B.wait_for_timeout(500)
+    ok('aluno recebe o documento anexado pela secretaria', await B.locator('.files li:has-text("historico.pdf")').count() == 1)
     await B.click('[data-act=nota][data-v="5"]'); await B.click('text=Confirmar e encerrar'); await B.wait_for_timeout(300)
     ok('fechado e avaliado', 'Fechado' in await B.inner_text('.ph'))
 
@@ -245,6 +258,61 @@ async def rodar(b, URL, tag, vw, vh, esquema='light'):
     await A.goto(URL + '#chamado-' + id_novo); await A.wait_for_timeout(500)
     ok('servidor abre link de chamado direto no painel', A.url.endswith('#secretaria') and 'clique duplo' in await A.inner_text('#dpanel'))
     await fechar_folha(A)
+    await B.bring_to_front(); await B.goto(URL + '#aluno'); await B.wait_for_timeout(300)
+    await A.evaluate("id => { act(DB.chamados.find(c => c.id === id), eu().id, 'msg', 'Novidade para o aluno'); salvar(); }", id_novo)
+    await B.wait_for_timeout(500)
+    card = f'a.tcard[href="#chamado-{id_novo}"]'
+    ok('aluno vê "Novidade" no chamado que a secretaria atualizou', await B.locator(card + ' .novo').count() == 1)
+    await B.click(card); await B.wait_for_timeout(300); await B.goto(URL + '#aluno'); await B.wait_for_timeout(300)
+    ok('novidade some depois que o aluno abre o chamado', await B.locator(card + ' .novo').count() == 0)
+    await A.bring_to_front(); await A.evaluate("() => { sel = null; refreshSec(); }")
+    await B.evaluate("id => { act(DB.chamados.find(c => c.id === id), eu().id, 'msg', 'Resposta nova do aluno'); salvar(); }", id_novo)
+    await A.wait_for_timeout(500)
+    linha = f'.trow[data-id="{id_novo}"]'
+    ok('secretaria vê marcador de novidade na fila', await A.locator(linha + ' .dot-novo').count() == 1)
+    await A.click(linha); await A.wait_for_timeout(250)
+    ok('marcador some ao abrir o chamado', await A.locator(linha + ' .dot-novo').count() == 0)
+    await fechar_folha(A)
+
+    # ---------- LGPD, backup e restauração em "outro computador" ----------
+    await B.bring_to_front(); await B.goto(URL + '#conta'); await B.wait_for_timeout(300)
+    async with B.expect_download() as dl:
+        await B.click('[data-act=meus-dados]')
+    meus = json.loads(open(await (await dl.value).path(), encoding='utf-8').read())
+    texto = json.dumps(meus)
+    ok('LGPD: aluno baixa os próprios dados, sem senha', meus['titular']['matricula'] == '2024004101' and len(meus['solicitacoes']) >= 1 and '"senha"' not in texto and '"sal"' not in texto)
+    ok('LGPD: notas internas da secretaria não vão para o aluno', 'nota interna de teste' not in texto)
+    await A.bring_to_front(); await A.goto(URL + '#conta'); await A.wait_for_timeout(600)
+    ok('administrador vê o espaço usado', 'arquivo' in await A.inner_text('#uso'))
+    async with A.expect_download() as dl:
+        await A.click('[data-act=backup-exportar]')
+    arq_backup = await (await dl.value).path()
+    bk = json.loads(open(arq_backup, encoding='utf-8').read())
+    n_chamados = len(bk['banco']['chamados'])
+    ok('backup leva banco e arquivos anexados', bk['formato'] == 'solicitaif-backup' and len(bk['arquivos']) >= 3)
+    if not movel and esquema == 'light':                        # uma vez basta: restaura num navegador vazio
+        ctx2 = await b.new_context(viewport={'width': vw, 'height': vh}, accept_downloads=True)
+        D = await ctx2.new_page()
+        D.on('pageerror', lambda e: erros.append(f'{tag}D: {e}'))
+        await D.goto(URL + '#cadastro-servidor'); await D.wait_for_timeout(300)
+        await D.fill('#c-nome', 'Professor Avaliador'); await D.fill('#c-email', 'prof@ifam.edu.br'); await D.fill('#c-siape', '1112223')
+        await D.select_option('#c-setor', 'Registro Acadêmico'); await D.fill('#c-cod', 'SECRETARIA2026')
+        await D.fill('#c-pw', 'abc12345'); await D.fill('#c-pw2', 'abc12345'); await D.check('input[name=termos]')
+        await D.click('form button[type=submit]'); await D.wait_for_timeout(400)
+        await D.goto(URL + '#conta'); await D.wait_for_timeout(300)
+        await D.set_input_files('#bk-arq', files=[{'name': 'x.json', 'mimeType': 'application/json', 'buffer': b'{"formato": "outro"}'}]); await D.wait_for_timeout(300)
+        ok('restaurar recusa arquivo que não é backup', 'não é um backup' in await D.inner_text('#toasts'))
+        await D.set_input_files('#bk-arq', arq_backup); await D.wait_for_timeout(400)
+        await D.click('#m-ok'); await D.wait_for_timeout(1200)
+        ok('após restaurar, pede login com conta do backup', D.url.endswith('#entrar'))
+        await D.fill('#l-id', 'marcia@ifam.edu.br'); await D.fill('#l-pw', 'senha1234'); await D.click('form button[type=submit]'); await D.wait_for_timeout(500)
+        await D.select_option('#f-status', ''); await D.wait_for_timeout(200)
+        ok('chamados restaurados no outro navegador', await D.evaluate('DB.chamados.length') == n_chamados and await D.locator('.trow').count() >= 1)
+        await D.fill('#f-q', 'estágio'); await D.wait_for_timeout(300); await D.locator('.trow').first.click(); await D.wait_for_timeout(300)
+        async with D.expect_download() as dl:
+            await D.click('#dpanel .files li:has-text("historico.pdf") >> text=Baixar')
+        ok('anexo restaurado com o conteúdo original', open(await (await dl.value).path(), 'rb').read() == b'%PDF-1.7 historico')
+        await ctx2.close()
 
     # ---------- documentação e persistência ----------
     await A.goto(URL + '#projeto'); await A.wait_for_timeout(300)

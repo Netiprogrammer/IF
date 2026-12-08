@@ -36,8 +36,9 @@ function alunoLista(meus) {
     .filter(c => !q || norm(c.protocolo + ' ' + c.assunto + ' ' + tipo(c.tipoId).nome).includes(q))
     .sort((a, b) => b.atualizadoEm - a.atualizadoEm);
   if (!l.length) return `<div class="card">${emptyBox(ICON.search, 'Nada encontrado', 'Nenhum chamado corresponde a este filtro.')}</div>`;
-  return l.map(c => `<a class="tcard" href="#chamado-${c.id}">
-    <div><div class="tt"><span class="proto">${esc(c.protocolo)}</span><span>·</span><span>${esc(tipo(c.tipoId).nome)}</span></div>
+  const u = eu(), m = vistos(u);
+  return l.map(c => `<a class="tcard${naoLido(c, u, m) ? ' tem-novo' : ''}" href="#chamado-${c.id}">
+    <div><div class="tt"><span class="proto">${esc(c.protocolo)}</span><span>·</span><span>${esc(tipo(c.tipoId).nome)}</span>${naoLido(c, u, m) ? '<span class="novo">Novidade</span>' : ''}</div>
       <h2>${esc(c.assunto)}</h2>
       <div class="meta">Aberto em ${dia(c.criadoEm)} · atualizado ${rel(c.atualizadoEm)}</div></div>
     <div class="side-r">${stBadge(c.status)}${c.status === 'Cancelado' ? '' : pbar(c)}<span class="meta">${c.status === 'Cancelado' ? '' : c.resolvidoEm ? 'Concluído em ' + dia(c.resolvidoEm) : c.pausaDesde ? 'Prazo pausado' : 'Resposta até ' + dt(prazoEf(c))}</span></div></a>`).join('');
@@ -63,7 +64,7 @@ V['aluno-nova'] = () => {
           <textarea class="input" id="n-desc" name="descricao" maxlength="1500" placeholder="Conte o que você precisa e para quê. Quanto mais claro, mais rápida a resposta.">${esc(rasc.descricao)}</textarea>
           <span class="hint"><span id="n-count">${rasc.descricao.length}</span>/1500 caracteres</span>${fieldErr('descricao')}</div>
         <div class="field"><label for="n-file">Anexos <span class="mut" style="font-weight:500">(opcional)</span></label>
-          <input class="input" id="n-file" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+          <input class="input" id="n-file" type="file" multiple accept="${ACEITA}">
           <span class="hint">PDF, imagem ou Word, até 10 MB cada. Nesta demonstração, só o nome e o tamanho do arquivo são guardados.</span>
           <ul class="files" id="n-files">${filesHtml(rasc.anexos, true)}</ul></div>
         <label class="check"><input type="checkbox" name="decl"> Declaro que as informações e os documentos enviados são verdadeiros.</label>
@@ -75,8 +76,6 @@ V['aluno-nova'] = () => {
           <li>Você recebe um número de protocolo.</li><li>A secretaria responde por aqui, dentro do prazo.</li><li>Se pedirem um documento, você é avisado no topo da página.</li></ul></div></aside>
     </div>`);
 };
-const fmtKB = b => (b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
-const filesHtml = (l, rm) => l.map((f, i) => `<li>${ICON.clip}<span>${esc(f.nome)}</span><small>${fmtKB(f.tam)}</small>${rm ? `<button type="button" data-act="rm-file" data-i="${i}" aria-label="Remover ${esc(f.nome)}">Remover</button>` : ''}</li>`).join('');
 function tipoAside(id) {
   const t = DB.tipos.find(x => x.id === id);
   if (!t) return `<div class="card card-b"><h2>Prazo e documentos</h2><p class="mut small" style="margin:0">Escolha o tipo de solicitação para ver o setor responsável, o que anexar e em quanto tempo a secretaria responde.</p></div>`;
@@ -87,12 +86,16 @@ const salvarRasc = () => store.set(DRAFT(), rasc);
 CHANGE.push(el => {
   if (el.id === 'n-tipo') { rasc.tipoId = el.value; salvarRasc(); $('#n-aside').innerHTML = tipoAside(el.value); }
   if (el.id === 'n-file') {
-    for (const f of el.files) {
-      if (f.size > REGRAS.MAX_ANEXO_MB * 1048576) { toast(`${f.name} passa de ${REGRAS.MAX_ANEXO_MB} MB.`, true); continue; }
-      if (rasc.anexos.length >= REGRAS.MAX_ANEXOS) { toast(`Máximo de ${REGRAS.MAX_ANEXOS} anexos por solicitação.`, true); break; }
-      rasc.anexos.push({ nome: f.name, tam: f.size });
-    }
-    el.value = ''; salvarRasc(); $('#n-files').innerHTML = filesHtml(rasc.anexos, true);
+    const arqs = [...el.files]; el.value = '';
+    enviandoArq++;
+    (async () => {
+      for (const f of arqs) {
+        if (rasc.anexos.length >= REGRAS.MAX_ANEXOS) { toast(`Máximo de ${REGRAS.MAX_ANEXOS} anexos por solicitação.`, true); break; }
+        const a = await guardarAnexo(f, eu().id);
+        if (a) rasc.anexos.push(a);
+      }
+      salvarRasc(); const ul = $('#n-files'); if (ul) ul.innerHTML = filesHtml(rasc.anexos, true);
+    })().finally(() => { enviandoArq--; });
   }
 });
 INPUT.push(el => {
@@ -101,8 +104,9 @@ INPUT.push(el => {
     if (el.name === 'descricao') $('#n-count').textContent = el.value.length;
   }
 });
-ACT['rm-file'] = b => { rasc.anexos.splice(+b.dataset.i, 1); salvarRasc(); $('#n-files').innerHTML = filesHtml(rasc.anexos, true); };
-ACT['limpar-rasc'] = () => { store.del(DRAFT()); render({ limpar: true }); };
+let enviandoArq = 0;   // anexos ainda sendo gravados no IndexedDB
+ACT['rm-file'] = b => { apagarAnexos(rasc.anexos.splice(+b.dataset.i, 1)); salvarRasc(); $('#n-files').innerHTML = filesHtml(rasc.anexos, true); };
+ACT['limpar-rasc'] = () => { apagarAnexos(store.get(DRAFT())?.anexos); store.del(DRAFT()); render({ limpar: true }); };
 FORMS.nova = f => {
   const d = { tipoId: f.tipoId.value, assunto: f.assunto.value.trim(), descricao: f.descricao.value.trim() };
   const erros = {};
@@ -111,7 +115,8 @@ FORMS.nova = f => {
   if (d.descricao.length < 15) erros.descricao = 'Descreva o pedido com pelo menos 15 caracteres.';
   if (!f.decl.checked) erros.decl = 'Confirme a declaração para enviar.';
   if (Object.keys(erros).length) { showErrors(f, erros); return; }
-  const c = novoChamado({ ...d, alunoId: eu().id, anexos: rasc.anexos }, eu().id);
+  if (enviandoArq) { toast('Aguarde: os anexos ainda estão sendo guardados.', true); return; }
+  const c = novoChamado({ ...d, alunoId: eu().id, anexos: rasc.anexos.map(a => ({ ...a, por: eu().id })) }, eu().id);
   salvar(); store.del(DRAFT());
   toast(`Solicitação enviada. Protocolo ${c.protocolo}.`);
   go('chamado-' + c.id);
@@ -121,6 +126,7 @@ FORMS.nova = f => {
 function viewChamado(id) {
   const u = eu(), c = chamado(id);
   if (!c || c.alunoId !== u.id) return appShell('aluno', `<div class="card">${emptyBox(ICON.inbox, 'Chamado não encontrado', 'Ele pode ter sido removido pela secretaria.', `<a class="btn" href="#aluno">Voltar aos meus chamados</a>`)}</div>`);
+  marcarVisto(c, u);
   const t = tipo(c.tipoId), r = c.responsavelId && usuario(c.responsavelId);
   const etapas = ['Aberto', 'Em análise', 'Resolvido', 'Fechado'];
   const pos = c.status === 'Aguardando aluno' ? 1 : etapas.indexOf(c.status);
@@ -142,7 +148,7 @@ function viewChamado(id) {
           </div>
           ${FINAL.has(c.status) ? '' : `<form class="card-b" style="border-top:1px solid var(--line)" data-form="resp-aluno" data-id="${c.id}">
             <div class="field"><label for="ra">Enviar mensagem</label><textarea class="input" id="ra" name="txt" maxlength="1500" placeholder="Escreva sua resposta para a secretaria…" style="min-height:96px"></textarea></div>
-            <div class="row" style="justify-content:space-between"><input class="input" type="file" name="arq" style="max-width:300px" aria-label="Anexar arquivo"><button class="btn" type="submit">${ICON.send}Enviar</button></div></form>`}
+            <div class="row" style="justify-content:space-between"><input class="input" type="file" name="arq" accept="${ACEITA}" style="max-width:300px" aria-label="Anexar arquivo"><button class="btn" type="submit">${ICON.send}Enviar</button></div></form>`}
         </section>
       </div>
       <aside class="card card-b"><dl class="facts">
@@ -185,11 +191,10 @@ ACT.cancelar = async b => {
     act(c, eu().id, 'st', 'Cancelado'); salvar(); render(); toast('Solicitação cancelada.');
   }
 };
-FORMS['resp-aluno'] = f => {
+FORMS['resp-aluno'] = async f => {
   const c = chamado(f.dataset.id), txt = f.txt.value.trim(), arq = f.arq.files[0];
   if (!txt && !arq) { toast('Escreva uma mensagem ou anexe um arquivo.', true); f.txt.focus(); return; }
-  if (arq && arq.size > REGRAS.MAX_ANEXO_MB * 1048576) { toast(`O arquivo passa de ${REGRAS.MAX_ANEXO_MB} MB.`, true); return; }
-  if (arq) act(c, eu().id, 'anexo', { nome: arq.name, tam: arq.size });
+  if (arq) { const a = await guardarAnexo(arq, eu().id); if (!a) return; act(c, eu().id, 'anexo', a); }
   if (txt) act(c, eu().id, 'msg', txt);
   if (c.status === 'Aguardando aluno') act(c, null, 'st', 'Em análise');
   salvar(); render({ limpar: true }); toast('Mensagem enviada à secretaria.');
@@ -198,6 +203,7 @@ FORMS['resp-aluno'] = f => {
 /* ---------------- minha conta (aluno e servidor) ---------------- */
 V.conta = () => {
   const u = eu(), aluno = u.papel === 'aluno';
+  if (ehAdmin(u)) queueMicrotask(mostrarUso);              // espaço usado: calculado depois que a tela aparece
   return appShell('conta', `
     ${pageHead('Minha conta', 'Seus dados de acesso e preferências.')}
     ${u.senhaTemp ? `<div class="note warn">${ICON.key}<p><b>Você está usando uma senha temporária.</b> Defina uma nova senha agora, no quadro "Alterar senha".</p></div>` : ''}
@@ -219,9 +225,15 @@ V.conta = () => {
           ${pwField('s-n', 'nova', 'Nova senha', 'new-password')}
           ${pwField('s-n2', 'nova2', 'Confirmar nova senha', 'new-password')}
           <button class="btn sec" type="submit">Alterar senha</button></form>
+        <div class="card card-b"><h2>Seus dados (LGPD)</h2><p class="mut small">Baixe uma cópia de tudo o que o sistema guarda sobre você${aluno ? ': perfil, solicitações, histórico e nomes dos anexos' : ': perfil e registros dos seus atendimentos'}.</p><button class="btn sec" type="button" data-act="meus-dados">${ICON.download}Baixar meus dados</button></div>
         ${aluno ? `<div class="card card-b danger-zone"><h2>Excluir minha conta</h2><p class="mut small">Seu acesso é removido. Os chamados ficam no histórico da secretaria sem os seus dados pessoais (como prevê a LGPD).</p><button class="btn danger sec" type="button" data-act="excluir-conta">Excluir minha conta</button></div>`
-          : ehAdmin(u) ? `<div class="card card-b danger-zone"><h2>Dados da demonstração</h2><p class="mut small">Exclusivo do administrador. Apaga todas as contas, chamados e registros guardados neste navegador e volta o sistema ao estado inicial.</p><button class="btn danger sec" type="button" data-act="reset">Apagar todos os dados</button></div>`
+          : ehAdmin(u) ? `<div class="card card-b"><h2>Backup do sistema</h2><p class="mut small">Exclusivo do administrador. Leva contas, chamados, histórico e arquivos anexados para outro navegador ou computador num único arquivo <b>.json</b>. Ele contém dados pessoais: guarde com cuidado.</p>
+            <p class="small" id="uso" aria-live="polite" style="margin:0 0 14px;color:var(--mut)">Calculando espaço usado…</p>
+            <div class="row" style="gap:8px"><button class="btn sec" type="button" data-act="backup-exportar">${ICON.download}Exportar backup</button><button class="btn sec" type="button" data-act="backup-importar">${ICON.clip}Restaurar backup</button></div>
+            <input type="file" id="bk-arq" accept=".json,application/json" hidden aria-label="Arquivo de backup"></div>
+            <div class="card card-b danger-zone"><h2>Apagar dados</h2><p class="mut small">Apaga todas as contas, chamados, registros e arquivos guardados neste navegador e volta o sistema ao estado inicial.</p><button class="btn danger sec" type="button" data-act="reset">Apagar todos os dados</button></div>`
           : `<div class="card card-b"><h2>Seu perfil</h2><p class="mut small" style="margin:0">Você atende os chamados do setor <b>${esc(u.setor)}</b>. Para mudar de setor ou desligar sua conta, fale com um administrador do sistema.</p></div>`}
+
       </div>
     </div>`);
 };

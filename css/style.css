@@ -526,8 +526,11 @@ button.kpi:hover{border-color:var(--line-2);box-shadow:var(--sh)}
 .files li svg{width:16px;height:16px;color:var(--mut)}
 .files li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .files li small{color:var(--mut)}
-.files button{border:0;background:none;color:var(--red);font-weight:600;font-size:13px;padding:4px 6px;border-radius:6px}
-.files button:hover{background:var(--red-50)}
+.files button{border:0;background:none;color:var(--brand-700);font-weight:600;font-size:13px;padding:6px 8px;border-radius:6px;min-height:32px}
+.files button:hover{background:var(--brand-50)}
+.files button[data-act=rm-file]{color:var(--red)}
+.files button[data-act=rm-file]:hover{background:var(--red-50)}
+.files li span{min-width:0}
 @media (max-width:900px){.form-grid{grid-template-columns:minmax(0,1fr)}.form-aside{position:static}}
 
 .track{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:20px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;box-shadow:var(--sh-sm)}
@@ -736,3 +739,27 @@ button.kpi:hover{border-color:var(--line-2);box-shadow:var(--sh)}
   a{color:inherit;text-decoration:none}
 }
 .mais{padding:14px;text-align:center;border-top:1px solid var(--line)}
+/* RN22: calendário de expediente */
+.dias{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:2px}
+.dias li{display:grid;grid-template-columns:44px 96px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 10px;border-radius:8px}
+.dias li:nth-child(odd){background:var(--bg)}
+.dsem{font-weight:700;text-transform:capitalize;color:var(--mut);font-size:13px}
+.dmot{min-width:0}
+.dia-off{display:grid;grid-template-columns:180px minmax(0,1fr) auto;gap:12px;align-items:start;border-top:1px solid var(--line);padding-top:16px}
+.dia-off .btn{margin-top:26px}
+@media (max-width:640px){.dia-off{grid-template-columns:1fr}.dia-off .btn{margin-top:0}.dias li{grid-template-columns:40px minmax(0,1fr) auto}.dias li .nowrap{grid-column:2}.dias li .dmot{grid-column:2;grid-row:2}.dias li .icon-btn{grid-row:1/span 2;grid-column:3}}
+.hoje-off{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:13.5px;font-weight:600;color:var(--brand-700)}
+.hoje-off svg{width:16px;height:16px;flex:none}
+.anexar{display:grid;gap:6px;margin-top:10px;font-size:13.5px;font-weight:600}
+.anexar>span{display:flex;align-items:center;gap:6px}.anexar>span .mut{font-weight:500}
+.anexar svg{width:16px;height:16px;flex:none}
+.anexar .input{min-height:40px;font-size:13.5px;padding:7px 10px}
+/* RF28: novidades não vistas */
+.novo{display:inline-flex;align-items:center;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--brand-700);background:var(--brand-50);border-radius:999px;padding:2px 8px;margin-left:4px}
+.tcard.tem-novo h2{font-weight:800}
+.dot-novo{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--brand-600);margin-right:6px;vertical-align:1px}
+@media (max-width:640px){
+  .files li{flex-wrap:wrap;row-gap:0}
+  .files li span{flex:1 1 calc(100% - 30px);white-space:normal;overflow-wrap:anywhere}
+  .files li small{margin-left:26px;margin-right:auto}
+}

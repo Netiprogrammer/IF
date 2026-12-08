@@ -110,7 +110,7 @@ function confirmar(title, text, ok = 'Confirmar', danger = false) {
   return new Promise(res => {
     let done = false;
     const m = modal(title, `<p style="margin:0">${esc(text)}</p>`, `<button class="btn sec" type="button" data-act="modal-close">Voltar</button><button class="btn ${danger ? 'danger' : ''}" type="button" id="m-ok">${esc(ok)}</button>`);
-    $('#m-ok', m).onclick = () => { done = true; closeModal(); res(true); };
+    $('#m-ok', m).onclick = () => { done = true; closeModal(); sincronizar(); res(true); };   // o usuário pode ter demorado: traz o que outra aba gravou
     const obs = new MutationObserver(() => { if (!$('#modal-root').children.length) { obs.disconnect(); if (!done) res(false); } });
     obs.observe($('#modal-root'), { childList: true });
   });
@@ -145,8 +145,8 @@ function publicShell(content) {
 /* ---------- layout da área logada ---------- */
 function navItems(u) {
   if (u.papel === 'aluno') {
-    const meus = DB.chamados.filter(c => c.alunoId === u.id);
-    const pend = meus.filter(c => c.status === 'Aguardando aluno' || c.status === 'Resolvido').length;
+    const meus = DB.chamados.filter(c => c.alunoId === u.id), m = vistos(u);
+    const pend = meus.filter(c => naoLido(c, u, m) || c.status === 'Aguardando aluno' || c.status === 'Resolvido').length;   // novidades ou algo a fazer
     return [['aluno', 'Meus chamados', ICON.inbox, pend, 'Chamados'], ['aluno-nova', 'Nova solicitação', ICON.plus, 0, 'Nova'], ['conta', 'Minha conta', ICON.user, 0, 'Conta']];
   }
   const triagem = visiveis(u).filter(c => c.status === 'Aberto' && !c.responsavelId).length;

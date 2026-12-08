@@ -141,6 +141,7 @@ function atualizarConta(u, d) {
    Cada função confere a permissão de quem executa e devolve { ok } ou { erro }. */
 const adminsAtivos = () => servidores().filter(ehAdmin);
 function gerirConta(gestor, alvo, acao, valor) {
+  gestor = gestor && usuario(gestor.id); alvo = alvo && usuario(alvo.id);     // dados atuais, não a cópia de antes da confirmação
   if (!gestor || !alvo || gestor.id === alvo.id) return { erro: 'Você não pode alterar a própria conta por aqui.' };
   const podeAlvo = alvo.papel === 'aluno' ? PODE.gerirAlunos(gestor) : PODE.gerirServidores(gestor);
   if (!podeAlvo) return { erro: 'Seu perfil não permite gerenciar esta conta.' };

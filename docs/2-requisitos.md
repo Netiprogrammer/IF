@@ -11,7 +11,7 @@ Prioridade no método MoSCoW (Must, Should, Could). As colunas "Onde está" e "T
 | RF02 | Cadastrar conta de servidor com SIAPE, setor e código institucional. | Must | auth.js · cadastrar() | E2E: código institucional errado barrado |
 | RF03 | Entrar com e-mail, matrícula ou SIAPE e senha. | Must | auth.js · entrar() | E2E: login por matrícula e senha temporária · Unidade: login |
 | RF04 | Sair do sistema e, opcionalmente, manter-se conectado. | Should | auth.js · iniciarSessao() | E2E: sessão mantida ao recarregar |
-| RF05 | Abrir solicitação escolhendo tipo, assunto, descrição e anexos. | Must | views-aluno.js · FORMS.nova | E2E: chamado criado |
+| RF05 | Abrir solicitação escolhendo tipo, assunto, descrição e anexos (PDF, JPG, PNG, DOC, DOCX), guardados de verdade no navegador. | Must | views-aluno.js · FORMS.nova · arquivos.js · guardarAnexo() | E2E: chamado criado · anexo guardado · .exe renomeado recusado · aluno baixa o próprio anexo |
 | RF06 | Gerar protocolo único e prazo previsto no momento do envio. | Must | data.js · novoChamado() | Unidade: protocolo sequencial e prazo |
 | RF07 | Acompanhar status, prazo e histórico de cada chamado. | Must | views-aluno.js · viewChamado() | E2E: aviso ao aluno |
 | RF08 | Trocar mensagens e anexos entre aluno e secretaria. | Must | data.js · act("msg" \| "anexo") | E2E: aluno responde e volta para análise |
@@ -32,6 +32,11 @@ Prioridade no método MoSCoW (Must, Should, Could). As colunas "Onde está" e "T
 | RF23 | Aprovar ou recusar pedidos de conta de servidor. | Must | auth.js · gerirConta("aprovar") | E2E: administrador aprova servidor · Unidade: primeiro servidor vira administrador |
 | RF24 | Restringir a fila, as ações e os relatórios ao setor do servidor. | Must | data.js · PODE / visiveis() | E2E: servidor de outro setor não vê o chamado · Unidade: servidor só atende o próprio setor |
 | RF25 | Encaminhar um chamado para outro setor trocando o tipo. | Should | data.js · act("edit") | Unidade: encaminhar para outro setor |
+| RF26 | Exportar e restaurar o sistema inteiro (contas, chamados e arquivos) num arquivo de backup. | Should | backup.js · gerarBackup() / validarBackup() | E2E: backup leva banco e arquivos · restaurado em navegador vazio com o anexo íntegro |
+| RF27 | Baixar uma cópia dos próprios dados (LGPD). | Should | backup.js · meusDados() | E2E: aluno baixa os próprios dados, sem senha e sem notas internas |
+| RF28 | Destacar chamados com atualização ainda não vista. | Should | data.js · naoLido() / marcarVisto() | Unidade: novidades · E2E: marcador aparece e some ao abrir |
+| RF29 | Secretaria anexar o documento emitido (declaração, histórico) na resposta ao aluno. | Must | views-secretaria.js · FORMS["resp-sec"] | E2E: aluno recebe o documento anexado pela secretaria |
+| RF30 | Cadastrar dias sem expediente (recesso, feriado transferido). | Should | views-secretaria.js · FORMS["dia-off"] | Unidade: dia cadastrado empurra o prazo |
 
 ## Requisitos não funcionais
 | ID | Categoria | Descrição |
@@ -40,19 +45,20 @@ Prioridade no método MoSCoW (Must, Should, Could). As colunas "Onde está" e "T
 | RNF02 | Acessibilidade | WCAG 2.1 AA: contraste mínimo de 4,5:1, navegação por teclado, foco visível, rótulos e erros associados aos campos. |
 | RNF03 | Segurança | Senhas com hash SHA-256 e sal aleatório, escape de toda saída (XSS), proteção contra injeção de fórmula no CSV e bloqueio após 5 tentativas de login. |
 | RNF04 | Portabilidade | Roda em qualquer navegador moderno, sem instalação nem servidor. |
-| RNF05 | Persistência | Dados no localStorage do navegador; sessão separada por aba. |
+| RNF05 | Persistência | Dados no localStorage, arquivos anexados no IndexedDB, sessão separada por aba; backup completo em .json para levar a outro computador. |
 | RNF06 | Desempenho | Sem dependências externas em tempo de execução: fontes e bibliotecas hospedadas no próprio site. |
 | RNF07 | Disponibilidade | Aplicativo instalável (PWA) que funciona sem internet depois do primeiro acesso. |
 | RNF08 | Manutenibilidade | Código em módulos, regras de negócio centralizadas e testes automatizados. |
-| RNF09 | Privacidade (LGPD) | O aluno pode excluir a própria conta; os chamados ficam no histórico sem os dados pessoais. |
+| RNF09 | Privacidade (LGPD) | O aluno pode excluir a própria conta e baixar os próprios dados; notas internas nunca saem para o aluno. |
+| RNF10 | Integridade | Várias abas abertas ao mesmo tempo não perdem mudanças umas das outras (revisão do banco + ressincronização antes de cada ação). |
 
 ## Regras de negócio
 | ID | Regra |
 | --- | --- |
-| RN01 | Cada tipo de solicitação define o setor responsável, os documentos pedidos e o prazo (SLA) em horas. |
-| RN02 | Prazo = abertura + SLA do tipo × fator da prioridade (Baixa 1,5 · Normal 1 · Alta 0,75 · Urgente 0,5). |
+| RN01 | Cada tipo de solicitação define o setor responsável, os documentos pedidos e o prazo (SLA) em horas úteis. |
+| RN02 | Prazo = abertura + SLA do tipo × fator da prioridade (Baixa 1,5 · Normal 1 · Alta 0,75 · Urgente 0,5), contado só em dias úteis (RN22). |
 | RN03 | O status segue a máquina de estados; Fechado e Cancelado são estados finais. |
-| RN04 | Em "Aguardando aluno" o prazo fica pausado, e o tempo pausado é somado ao prazo. |
+| RN04 | Em "Aguardando aluno" o prazo fica pausado, e o tempo útil pausado é somado ao prazo. |
 | RN05 | O prazo está "em risco" quando resta menos de 25% dele ou menos de 8 horas. |
 | RN06 | Ao responder um chamado sem responsável, o servidor passa a ser o responsável, e um chamado Aberto vai para Em análise. |
 | RN07 | Quando o aluno responde um chamado em "Aguardando aluno", ele volta para Em análise. |
@@ -70,6 +76,9 @@ Prioridade no método MoSCoW (Must, Should, Could). As colunas "Onde está" e "T
 | RN19 | Manter o catálogo de tipos e excluir chamados são ações exclusivas de administradores. |
 | RN20 | Trocar o tipo de um chamado para outro setor o encaminha; o responsável sai se não for desse setor. |
 | RN21 | O sistema sempre tem um administrador; ninguém gerencia a própria conta pela área de usuários. |
+| RN22 | O prazo não corre em sábados, domingos, feriados nacionais (Portaria MGI nº 11.460/2025), do Amazonas (5/9) e de Manaus (24/10, 8/12, Sexta-feira Santa, Corpus Christi), Carnaval e dias sem expediente cadastrados pelo administrador. |
+| RN23 | Anexo só é aceito se a extensão for permitida e o conteúdo corresponder a ela (assinatura do arquivo): um executável renomeado para .pdf é recusado. |
+| RN24 | Ninguém sobrescreve a mudança de outra aba: cada ação busca a versão mais nova, e uma gravação simultânea é recusada com aviso (controle otimista por revisão). |
 
 ## Matriz de permissões
 Quem pode fazer o quê. Aplicada em `data.js` (PODE) e `auth.js` (gerirConta).
@@ -86,3 +95,7 @@ Quem pode fazer o quê. Aplicada em `data.js` (PODE) e `auth.js` (gerirConta).
 | Aprovar servidores e definir setor e perfil | — | Não | Não | Sim |
 | Relatórios e auditoria | — | Do seu setor | Do seu setor | Completos |
 | Alterar o próprio curso ou setor | Não | Não | Não | Não |
+| Abrir e baixar anexos | Dos próprios pedidos | Do seu setor | Do seu setor | Todos |
+| Cadastrar dias sem expediente | — | Só consulta | Só consulta | Sim |
+| Exportar e restaurar o backup do sistema | — | Não | Não | Sim |
+| Baixar os próprios dados (LGPD) | Sim | Sim | Sim | Sim |

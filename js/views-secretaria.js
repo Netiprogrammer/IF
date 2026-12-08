@@ -25,7 +25,7 @@ V.secretaria = () => {
   const tiposVis = DB.tipos.filter(t => adm || t.depto === u.setor);
   const resps = servidores().filter(s => s.ativo && !s.pendente && (adm || s.admin || s.setor === u.setor));
   return appShell('secretaria', `
-    ${pageHead('Fila de chamados', adm ? `Visão de administrador: todos os setores · ${esc(u.nome)}` : `Chamados do setor <b>${esc(u.setor)}</b> · ${esc(u.nome)}`, `<button class="btn sec" type="button" data-act="csv">${ICON.download}Exportar CSV</button><button class="btn" type="button" data-act="balcao">${ICON.plus}Chamado de balcão</button>`)}
+    ${pageHead('Fila de chamados', (adm ? `Visão de administrador: todos os setores · ${esc(u.nome)}` : `Chamados do setor <b>${esc(u.setor)}</b> · ${esc(u.nome)}`) + (semExpediente(new Date()) ? `<br><span class="hoje-off">${ICON.info}Hoje não há expediente (${esc(semExpediente(new Date()))}): os prazos não correm.</span>` : ''), `<button class="btn sec" type="button" data-act="csv">${ICON.download}Exportar CSV</button><button class="btn" type="button" data-act="balcao">${ICON.plus}Chamado de balcão</button>`)}
     ${vazio ? `<div class="card">${emptyBox(ICON.inbox, adm ? 'Nenhum chamado ainda' : 'Nenhum chamado do seu setor', adm ? 'Quando um aluno abrir uma solicitação, ela aparece aqui em tempo real. Você também pode registrar um atendimento feito no balcão.' : `Aqui aparecem só os pedidos de tipos do setor ${esc(u.setor)}, em tempo real. Você também pode registrar um atendimento feito no balcão.`, `<button class="btn" type="button" data-act="balcao">${ICON.plus}Registrar chamado de balcão</button>`)}</div>` : `
     <div class="kpis" id="kpis"></div>
     <div class="filters${filtrosAbertos ? ' aberto' : ''}" id="filtros" role="search">
@@ -87,6 +87,8 @@ function kpisSec() {
 }
 function refreshSec() {
   if (!$('#rows')) return;
+  const eu_ = eu(), vistosEu = vistos(eu_);
+  if (sel && chamado(sel) && PODE.verChamado(eu_, chamado(sel))) marcarVisto(chamado(sel), eu_);
   $('#kpis').innerHTML = kpisSec();
   for (const k of ['status', 'prio', 'depto', 'tipo', 'resp', 'ord']) {
     const el = $('#f-' + k);
@@ -103,7 +105,7 @@ function refreshSec() {
   $('#rows').innerHTML = l.length ? mostrar.map(c => {
     const a = pessoa(c.alunoId), t = tipo(c.tipoId), r = c.responsavelId && usuario(c.responsavelId);
     return `<button type="button" class="trow" data-act="sel" data-id="${c.id}" aria-current="${sel === c.id}">
-      <span class="a"><span class="proto">${esc(c.protocolo)}</span><strong>${esc(c.assunto)}</strong><span class="sub">${esc(a.nome)} · ${r ? esc(first(r.nome)) : 'sem responsável'}</span></span>
+      <span class="a"><span class="proto">${naoLido(c, eu_, vistosEu) ? '<span class="dot-novo" title="Atualização ainda não vista"></span><span class="sr">Novidade. </span>' : ''}${esc(c.protocolo)}</span><strong>${esc(c.assunto)}</strong><span class="sub">${esc(a.nome)} · ${r ? esc(first(r.nome)) : 'sem responsável'}</span></span>
       <span class="a c-tipo"><span class="sub" style="color:var(--ink-2)">${esc(t.nome)}</span><span class="sub">${esc(t.depto)}</span></span>
       <span class="c-prio">${prioTxt(c.prioridade)}</span><span class="c-st">${stBadge(c.status)}</span><span class="c-sla">${slaChip(c)}</span></button>`;
   }).join('') + (l.length > mostrar.length ? `<div class="mais"><button class="btn sec" type="button" data-act="mais-fila">Mostrar mais ${Math.min(PAGINA_FILA, l.length - mostrar.length)} de ${l.length - mostrar.length} restantes</button></div>` : '')
@@ -132,7 +134,7 @@ function refreshDetail() {
     <div><dt>Aluno</dt><dd>${esc(a.nome)}<br><span class="small mut">${esc(a.matricula || '—')} · ${esc(a.curso || '—')}</span></dd></div>
     <div><dt>Contato</dt><dd class="small">${a.email ? esc(a.email) : '<span class="mut">—</span>'}</dd></div>
     <div><dt>Aberto em</dt><dd>${dt(c.criadoEm)}</dd></div>
-    <div><dt>Prazo (SLA de ${Math.round(t.slaH * PFAT[c.prioridade])} h)</dt><dd>${c.pausaDesde ? 'Pausado desde ' + dt(c.pausaDesde) : dt(prazoEf(c))}</dd></div>
+    <div><dt>Prazo (${slaTxt(t.slaH * PFAT[c.prioridade])})</dt><dd>${c.pausaDesde ? 'Pausado desde ' + dt(c.pausaDesde) : dt(prazoEf(c))}</dd></div>
   </dl>
   <div style="margin-top:14px">${pbar(c)}</div>
   <p style="margin:16px 0 0;white-space:pre-wrap;overflow-wrap:anywhere">${esc(c.descricao)}</p>
@@ -155,6 +157,7 @@ function refreshDetail() {
     <form data-form="resp-sec">
       ${aba === 'msg' ? `<select class="input" id="d-tpl" aria-label="Respostas prontas" style="margin-bottom:8px;min-height:38px;font-size:13.5px"><option value="">Inserir resposta pronta…</option>${RESPOSTAS.map((r, i) => `<option value="${i}">${esc(r)}</option>`).join('')}</select>` : ''}
       <textarea class="input" name="txt" id="d-txt" maxlength="2000" style="min-height:100px" placeholder="${aba === 'msg' ? 'Mensagem que o aluno vai ver' : 'Visível apenas para a equipe da secretaria'}" aria-label="Texto"></textarea>
+      ${aba === 'msg' ? `<label class="anexar">${ICON.clip}<span>Anexar documento para o aluno <span class="mut">(opcional: declaração, histórico…)</span></span><input class="input" type="file" name="arq" id="d-arq" accept="${ACEITA}"></label>` : ''}
       <div class="row" style="margin-top:10px;gap:8px">
         <button class="btn sm" type="submit" data-then="">${aba === 'msg' ? ICON.send + 'Enviar' : 'Salvar nota'}</button>
         ${aba === 'msg' ? ['Aguardando aluno', 'Resolvido'].filter(s => podeTransitar(c.status, s)).map(s => `<button class="btn sec sm" type="submit" data-then="${s}">${s === 'Resolvido' ? 'Enviar e resolver' : 'Enviar e aguardar aluno'}</button>`).join('') : ''}
@@ -168,7 +171,8 @@ function refreshDetail() {
 ACT.sel = b => {
   if (innerWidth <= 1100 && history.state?.overlay !== 'painel') history.pushState({ overlay: 'painel' }, '');
   sel = b.dataset.id;
-  $$('.trow').forEach(r => r.setAttribute('aria-current', r.dataset.id === sel));
+  marcarVisto(chamado(sel), eu());
+  $$('.trow').forEach(r => { r.setAttribute('aria-current', r.dataset.id === sel); if (r.dataset.id === sel) { r.querySelector('.dot-novo')?.remove(); r.querySelector('.proto .sr')?.remove(); } });
   refreshDetail();
   if (innerWidth <= 1100) $('.back-row button')?.focus();
 };
@@ -190,7 +194,7 @@ ACT.excluir = async () => {
   if (!PODE.excluirChamado(eu())) { toast('Somente administradores excluem chamados.', true); return; }
   if (await confirmar('Excluir chamado?', `O chamado ${c.protocolo} e todo o histórico dele serão apagados. Para manter a rastreabilidade, prefira "Fechado" ou "Cancelado".`, 'Excluir definitivamente', true)) {
     registrar(eu().id, `Excluiu o chamado ${c.protocolo}.`);
-    DB.chamados = DB.chamados.filter(x => x.id !== c.id); sel = null; salvar(); render(); toast('Chamado excluído.');
+    DB.chamados = DB.chamados.filter(x => x.id !== c.id); apagarAnexos(c.anexos); sel = null; salvar(); render(); toast('Chamado excluído.');
   }
 };
 CHANGE.push(el => {
@@ -207,13 +211,16 @@ CHANGE.push(el => {
 let tq;
 INPUT.push(el => { if (el.id === 'd-txt' && sel) rascResp[chaveResp()] = el.value; });
 INPUT.push(el => { if (el.id === 'f-q') { clearTimeout(tq); tq = setTimeout(() => { F.q = el.value; salvarF(); refreshSec(); }, 150); } });
-FORMS['resp-sec'] = (f, e) => {
-  const c = chamado(sel), me = eu().id, txt = f.txt.value.trim(), then = e.submitter?.dataset.then;
-  if (!txt) { toast('Escreva o texto antes de enviar.', true); f.txt.focus(); return; }
+FORMS['resp-sec'] = async (f, e) => {
+  const c = chamado(sel), me = eu().id, txt = f.txt.value.trim(), then = e.submitter?.dataset.then, arq = f.arq?.files[0];
+  if (!txt && !arq) { toast(aba === 'msg' ? 'Escreva a resposta ou anexe um documento.' : 'Escreva o texto antes de enviar.', true); f.txt.focus(); return; }
   if (aba === 'nota') act(c, me, 'nota', txt);
   else {
+    const anexo = arq ? await guardarAnexo(arq, me) : null;
+    if (arq && !anexo) return;
     if (!c.responsavelId) act(c, me, 'atr', me);
-    act(c, me, 'msg', txt);
+    if (anexo) act(c, me, 'anexo', anexo);
+    if (txt) act(c, me, 'msg', txt);
     if (then) act(c, me, 'st', then);
     else if (c.status === 'Aberto') act(c, me, 'st', 'Em análise');
   }
@@ -272,7 +279,58 @@ V.tipos = () => { const adm = PODE.gerirTipos(eu()); return appShell('tipos', `
     return `<tr><td class="first"><b>${esc(t.nome)}</b><br><span class="small mut">${esc(t.docs)}</span></td><td data-l="Setor">${esc(t.depto)}</td><td data-l="Prazo" class="num nowrap">${slaTxt(t.slaH)}</td><td data-l="Chamados" class="num">${n}</td>
       <td data-l="Situação">${t.ativo ? '<span class="tagx on">Ativo</span>' : '<span class="tagx off">Inativo</span>'}</td>
       ${adm ? `<td data-l="Ações"><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn sec sm" type="button" data-act="tipo-edit" data-id="${t.id}">Editar</button><button class="btn danger sec sm" type="button" data-act="tipo-del" data-id="${t.id}" aria-label="Excluir ${esc(t.nome)}">${ICON.trash}</button></div></td>` : ''}</tr>`;
-  }).join('')}</tbody></table></div>`); };
+  }).join('')}</tbody></table></div>
+  ${calendarioHtml(adm)}`); };
+
+/* ---------- RN22: dias sem expediente (o prazo não corre) ---------- */
+const fmtSemana = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' });
+function proximosSemExpediente(dias = 120) {
+  const h = new Date(), out = [];
+  for (let i = 0; i < dias; i++) {
+    const d = new Date(h.getFullYear(), h.getMonth(), h.getDate() + i), w = d.getDay(), m = semExpediente(d);
+    if (m && w !== 0 && w !== 6) out.push({ t: d.getTime(), k: chaveDia(d), motivo: m, extra: (DB.semExpediente || []).some(x => x.data === chaveDia(d)) });
+  }
+  return out;
+}
+function calendarioHtml(adm) {
+  const l = proximosSemExpediente();
+  return `<section class="card" style="margin-top:20px" aria-labelledby="cal-h">
+    <div class="card-h"><h2 id="cal-h">Dias sem expediente</h2><span class="small mut">Próximos 120 dias</span></div>
+    <div class="card-b">
+      <p class="small mut" style="margin-top:0">O prazo só corre em dias úteis. Sábados, domingos e feriados nacionais, do Amazonas e de Manaus já são descontados automaticamente.${adm ? ' Cadastre aqui recessos e feriados transferidos.' : ''}</p>
+      ${l.length ? `<ul class="dias">${l.map(x => `<li><span class="dsem">${fmtSemana.format(new Date(x.t)).replace('.', '')}</span><span class="nowrap">${x.k.split('-').reverse().join('/')}</span><span class="dmot">${esc(x.motivo)}${x.extra ? ' <span class="tagx">cadastrado</span>' : ''}</span>${x.extra && adm ? `<button class="icon-btn" type="button" data-act="dia-off-del" data-k="${x.k}" aria-label="Remover ${esc(x.motivo)} de ${dia(x.t)}">${ICON.close}</button>` : ''}</li>`).join('')}</ul>` : '<p class="mut">Nenhum feriado em dia de semana nos próximos 120 dias.</p>'}
+      ${adm ? `<form data-form="dia-off" class="dia-off" novalidate>
+        <div class="field"><label for="do-d">Data</label><input class="input" id="do-d" name="data" type="date">${fieldErr('data')}</div>
+        <div class="field"><label for="do-m">Motivo</label><input class="input" id="do-m" name="motivo" maxlength="60" placeholder="Ex.: Recesso escolar">${fieldErr('motivo')}</div>
+        <button class="btn" type="submit">${ICON.plus}Adicionar</button></form>` : ''}
+    </div></section>`;
+}
+/** Recalcula o prazo dos chamados em andamento depois de mudar o calendário. */
+const recalcularPrazos = () => DB.chamados.filter(c => !c.resolvidoEm && c.status !== 'Cancelado').forEach(c => { c.prazo = calcPrazo(c); });
+FORMS['dia-off'] = f => {
+  if (!PODE.gerirTipos(eu())) return toast('Somente administradores alteram o calendário.', true);
+  const d = Object.fromEntries(new FormData(f)), erros = {};
+  const ok = /^\d{4}-\d{2}-\d{2}$/.test(d.data || '');
+  if (!ok) erros.data = 'Escolha a data.';
+  else if ((DB.semExpediente || []).some(x => x.data === d.data)) erros.data = 'Essa data já está cadastrada.';
+  else if (semExpediente(new Date(d.data + 'T12:00'))) erros.data = `Já não há expediente: ${semExpediente(new Date(d.data + 'T12:00'))}.`;
+  if (!(d.motivo || '').trim()) erros.motivo = 'Informe o motivo.';
+  showErrors(f, erros);
+  if (Object.keys(erros).length) return;
+  DB.semExpediente.push({ data: d.data, motivo: d.motivo.trim() });
+  DB.semExpediente.sort((a, b) => a.data.localeCompare(b.data));
+  recalcularPrazos(); registrar(eu().id, `Cadastrou ${d.data} sem expediente (${d.motivo.trim()}).`); salvar();
+  toast('Dia sem expediente cadastrado. Os prazos foram recalculados.'); render({ limpar: true });
+};
+ACT['dia-off-del'] = b => {
+  if (!PODE.gerirTipos(eu())) return;
+  const x = DB.semExpediente.find(y => y.data === b.dataset.k); if (!x) return;
+  confirmar('Remover este dia?', `${x.motivo} (${x.data.split('-').reverse().join('/')}) volta a ser dia útil e os prazos são recalculados.`, 'Remover', true).then(sim => {
+    if (!sim) return;
+    DB.semExpediente = DB.semExpediente.filter(y => y.data !== x.data);
+    recalcularPrazos(); registrar(eu().id, `Removeu ${x.data} dos dias sem expediente.`); salvar(); render();
+  });
+};
 function formTipo(t) {
   if (!PODE.gerirTipos(eu())) { toast('Somente administradores alteram o catálogo.', true); return; }
   const ed = !!t;
@@ -280,8 +338,9 @@ function formTipo(t) {
     <div class="field"><label for="ft-n">Nome</label><input class="input" id="ft-n" name="nome" maxlength="70" value="${ed ? esc(t.nome) : ''}">${fieldErr('nome')}</div>
     <div class="grid2">
       <div class="field"><label for="ft-d">Setor responsável</label><select class="input" id="ft-d" name="depto">${DEPTOS.map(d => `<option ${ed && d === t.depto ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
-      <div class="field"><label for="ft-s">Prazo (horas)</label><input class="input" id="ft-s" name="slaH" type="number" min="1" max="2160" inputmode="numeric" value="${ed ? t.slaH : 72}">${fieldErr('slaH')}</div>
+      <div class="field"><label for="ft-s">Prazo (horas úteis)</label><input class="input" id="ft-s" name="slaH" type="number" min="1" max="2160" inputmode="numeric" value="${ed ? t.slaH : 72}">${fieldErr('slaH')}</div>
     </div>
+    <p class="small mut" style="margin:-6px 0 12px">24 horas úteis = 1 dia útil. Fins de semana, feriados e dias sem expediente não contam.</p>
     <div class="field"><label for="ft-o">Documentos e orientações ao aluno</label><textarea class="input" id="ft-o" name="docs" maxlength="300" style="min-height:84px">${ed ? esc(t.docs) : ''}</textarea></div>
     <label class="check"><input type="checkbox" name="ativo" ${!ed || t.ativo ? 'checked' : ''}> Disponível no portal do aluno</label></form>`,
     `<button class="btn sec" type="button" data-act="modal-close">Cancelar</button><button class="btn" type="submit" form="ft">${ed ? 'Salvar' : 'Criar tipo'}</button>`);
@@ -306,10 +365,11 @@ ACT['tipo-del'] = async b => {
   const t = DB.tipos.find(x => x.id === b.dataset.id), n = DB.chamados.filter(x => x.tipoId === t.id).length;
   if (n) {
     if (await confirmar('Tipo em uso', `"${t.nome}" está em ${n} chamado(s) e não pode ser excluído sem perder o histórico. Deseja desativá-lo? Ele deixa de aparecer para os alunos.`, 'Desativar tipo')) {
-      t.ativo = false; registrar(eu().id, `Desativou o tipo "${t.nome}".`); salvar(); render(); toast('Tipo desativado.');
+      const atual = tipo(t.id); if (atual.id) atual.ativo = false;
+      registrar(eu().id, `Desativou o tipo "${t.nome}".`); salvar(); render(); toast('Tipo desativado.');
     }
   } else if (await confirmar('Excluir tipo?', `"${t.nome}" será removido do catálogo.`, 'Excluir', true)) {
-    DB.tipos = DB.tipos.filter(x => x !== t); registrar(eu().id, `Excluiu o tipo "${t.nome}".`); salvar(); render(); toast('Tipo excluído.');
+    DB.tipos = DB.tipos.filter(x => x.id !== t.id); registrar(eu().id, `Excluiu o tipo "${t.nome}".`); salvar(); render(); toast('Tipo excluído.');
   }
 };
 

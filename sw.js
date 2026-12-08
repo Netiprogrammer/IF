@@ -2,10 +2,10 @@
    Estratégia "rede primeiro": online, o site sempre vem atualizado; sem
    internet, usa a última cópia guardada. Assim nunca fica preso numa versão velha. */
 'use strict';
-const CACHE = 'solicitaif-v7';
+const CACHE = 'solicitaif-v8';
 const ARQUIVOS = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
-  './js/core.js', './js/data.js', './js/auth.js', './js/ui.js', './js/views-public.js',
+  './js/core.js', './js/data.js', './js/auth.js', './js/ui.js', './js/arquivos.js', './js/backup.js', './js/views-public.js',
   './js/views-aluno.js', './js/views-secretaria.js', './js/docs.js', './js/main.js',
   './assets/logo-ifam.png', './assets/favicon.svg', './assets/icon-192.png',
   './fonts/plus-jakarta-sans-latin-400-normal.woff2', './fonts/plus-jakarta-sans-latin-500-normal.woff2',

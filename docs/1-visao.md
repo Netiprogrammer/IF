@@ -42,6 +42,7 @@ Um sistema web de autoatendimento em que cada pedido vira um chamado com protoco
 ## Riscos e mitigação
 | Risco | Mitigação |
 | --- | --- |
-| Dados ficam só no navegador | Protótipo assumidamente client-side; a evolução prevê API e banco de dados. |
+| Dados ficam só no navegador | Protótipo assumidamente client-side. Mitigação: backup completo em .json (leva tudo para outro computador) e regras isoladas em data.js, prontas para rodar num servidor. |
+| Autorização no navegador pode ser burlada | Quem abre o DevTools consegue editar os próprios dados. Aceitável num MVP de demonstração; em produção, as mesmas regras (PODE, act) rodam no servidor. |
 | Resistência da equipe a mudar de processo | Chamado de balcão no mesmo sistema: o atendimento presencial continua, mas registrado. |
 | Integração com o sistema acadêmico oficial | Fora do escopo do MVP; prevista como próxima etapa via API. |

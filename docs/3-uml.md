@@ -93,8 +93,15 @@ classDiagram
     +interno: boolean
   }
   class Anexo {
+    +id: string
     +nome: string
     +tamanho: bytes
+    +por: Usuario
+    +conteudo: Blob no IndexedDB
+  }
+  class Calendario {
+    +semExpediente(dia) motivo
+    +somarUteis(inicio, ms) data
   }
   Usuario <|-- Aluno
   Usuario <|-- Servidor
@@ -103,6 +110,7 @@ classDiagram
   TipoSolicitacao "1" --> "*" Chamado : classifica
   Chamado "1" *-- "*" Evento : histórico
   Chamado "1" *-- "*" Anexo
+  Chamado ..> Calendario : prazo em dias úteis
 ```
 
 ## Máquina de estados do chamado

@@ -26,20 +26,22 @@ Os mesmos conteúdos aparecem no site, em **Documentação**, com os diagramas d
 
 1. **Criar conta → Sou servidor.** Use o código institucional **`SECRETARIA2026`**. A primeira conta de servidor é a do **administrador**.
 2. Abra **outra aba** e crie uma **conta de aluno**. Cada aba guarda o seu próprio login.
-3. Como aluno, abra uma **Nova solicitação** com anexo. O protocolo e o prazo aparecem na hora.
+3. Como aluno, abra uma **Nova solicitação** com um PDF ou foto. O protocolo e o prazo (em dias úteis) aparecem na hora.
 4. Na aba da secretaria, o chamado chega **sozinho**, sem recarregar. **Assuma** e use **Enviar e aguardar aluno**: o prazo pausa.
-5. No aluno, aparece o aviso. Responda. Na secretaria, **Enviar e resolver**. No aluno, **avalie** e encerre.
-6. Veja **Relatórios** (SLA, satisfação, auditoria), **Tipos e SLA** e **Usuários** (desativar conta, senha temporária).
+5. No aluno, aparece o aviso e o selo **Novidade**. Responda. Na secretaria, anexe o documento pedido e use **Enviar e resolver**. No aluno, **abra o documento**, **avalie** e encerre.
+6. Veja **Relatórios** (SLA, satisfação, auditoria), **Tipos e SLA** (com os dias sem expediente) e **Usuários** (desativar conta, senha temporária).
 7. **Permissões:** peça uma conta de servidor de **outro setor** (por exemplo, TI). Ela só entra depois de aprovada em **Usuários → Servidores** e só vê os chamados do próprio setor. Ninguém troca o próprio setor ou curso.
 
-Para recomeçar: **Minha conta → Apagar todos os dados** (só o administrador).
+Para levar os dados a outro computador: **Minha conta → Exportar backup** e, no outro navegador, **Restaurar backup** (só o administrador). Para recomeçar: **Minha conta → Apagar todos os dados**.
 
 ## Regras de negócio principais
 
-- **Prazo** = abertura + SLA do tipo × fator da prioridade (Baixa 1,5 · Normal 1 · Alta 0,75 · Urgente 0,5).
+- **Prazo** = abertura + SLA do tipo × fator da prioridade (Baixa 1,5 · Normal 1 · Alta 0,75 · Urgente 0,5), **contado só em dias úteis**: fins de semana, feriados nacionais (Portaria MGI nº 11.460/2025), do Amazonas e de Manaus, Carnaval e recessos cadastrados não contam.
 - **Máquina de estados validada no código:** `Aberto → Em análise ⇄ Aguardando aluno → Resolvido → Fechado`, ou `Cancelado`. Fechado e Cancelado são finais; o sistema recusa qualquer outra mudança.
 - **SLA pausado** enquanto o chamado aguarda o aluno.
 - **Fechamento automático** de chamados resolvidos sem confirmação em 7 dias.
+- **Anexos de verdade:** o arquivo fica guardado no navegador (IndexedDB) e a secretaria abre e baixa; o conteúdo é conferido, então um executável renomeado para `.pdf` é recusado.
+- **Várias abas sem perda de dados:** cada ação busca a versão mais nova, e uma gravação simultânea é recusada com aviso em vez de apagar a outra.
 - **Permissões por setor e perfil:** cada servidor só vê e atende os chamados do seu setor; o administrador supervisiona todos, aprova novos servidores e define setores; o Registro Acadêmico gere as contas de alunos. As regras valem no ponto único de alteração (`act()`), não só na tela. Matriz completa em [docs/2-requisitos.md](docs/2-requisitos.md#matriz-de-permissões).
 - Lista completa em [docs/2-requisitos.md](docs/2-requisitos.md).
 
@@ -47,8 +49,8 @@ Para recomeçar: **Minha conta → Apagar todos os dados** (só o administrador)
 
 | Verificação | Ferramenta | Resultado |
 |---|---|---|
-| Testes de unidade das regras (SHA-256, prazos, pausa, estados, login, permissões por setor, auditoria, indicadores) | `node:test` | 21 testes |
-| Teste de ponta a ponta: aluno e dois servidores de setores diferentes em abas separadas, no computador, no celular e no modo escuro, incluindo clique duplo, textos preservados entre abas, botão Voltar do celular e fila com mais de 100 chamados | Playwright | 187 verificações |
+| Testes de unidade das regras (SHA-256, prazos em dias úteis e feriados, pausa, estados, login, permissões por setor, concorrência entre abas, novidades, auditoria, indicadores) | `node:test` | 27 testes |
+| Teste de ponta a ponta: aluno e dois servidores de setores diferentes em abas separadas, no computador, no celular e no modo escuro, incluindo anexos (upload, arquivo falso recusado, download), backup restaurado num navegador vazio, dados LGPD, novidades, clique duplo, textos preservados entre abas, botão Voltar do celular e fila com mais de 100 chamados | Playwright | 230 verificações |
 | Acessibilidade WCAG 2.1 AA em todas as telas, temas claro e escuro | axe-core | 0 violações |
 
 ```bash
@@ -66,7 +68,7 @@ npm run test:a11y                             # acessibilidade
 - **Bloqueio de 30 s** após 5 tentativas de login; contas desativadas perdem o acesso na hora.
 - **Senha temporária** obriga a troca no próximo acesso.
 
-Limitação conhecida: por rodar só no navegador, quem tem acesso ao computador pode alterar os dados pelo console. Em produção, autenticação e dados vão para um servidor com HTTPS, bcrypt e login institucional.
+Limitação conhecida: por rodar só no navegador, quem tem acesso ao computador pode alterar os dados pelo console, e cada navegador tem a sua cópia dos dados (o backup leva tudo para outro computador). Em produção, as mesmas regras de `data.js` rodam num servidor com HTTPS, bcrypt e login institucional. Por que não há servidor nesta fase: [docs/4-arquitetura.md](docs/4-arquitetura.md).
 
 ## Arquitetura
 
@@ -74,9 +76,11 @@ Limitação conhecida: por rodar só no navegador, quem tem acesso ao computador
 index.html                 casca da aplicação (SPA) e manifesto do app
 css/style.css              design system: tokens, componentes, layouts, temas claro e escuro
 js/core.js                 utilitários: DOM, armazenamento, datas, SHA-256, aleatórios, ícones
-js/data.js                 modelo, regras (REGRAS), máquina de estados, SLA e auditoria
+js/data.js                 modelo, regras (REGRAS), máquina de estados, calendário de dias úteis, SLA, revisão do banco e auditoria
 js/auth.js                 cadastro, login, sessão, senha temporária
 js/ui.js                   componentes, avisos, janelas, layouts público e logado
+js/arquivos.js             anexos: validação do conteúdo e armazenamento no IndexedDB
+js/backup.js               backup completo, restauração e "baixar meus dados" (LGPD)
 js/views-public.js         página inicial, login e cadastro
 js/views-aluno.js          portal do aluno e "Minha conta"
 js/views-secretaria.js     fila, tipos, usuários, relatórios e CSV

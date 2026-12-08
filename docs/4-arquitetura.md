@@ -26,3 +26,15 @@ crypto.subtle não existe em file:// e é assíncrono. A versão própria é sí
 ### ADR 06 · Um único ponto de alteração (act)
 
 Toda mudança de chamado passa por act(), que valida a máquina de estados e grava a auditoria. Não há como mudar status "por fora".
+
+### ADR 07 · Arquivos no IndexedDB, dados no localStorage
+
+O localStorage tem cerca de 5 MB e só guarda texto: um PDF de 3 MB acabaria com o espaço. O IndexedDB é o banco transacional embutido no navegador, guarda arquivos binários e é compartilhado entre as abas. O banco principal continua no localStorage porque é síncrono e avisa as outras abas a cada mudança.
+
+### ADR 08 · Sem servidor próprio nesta fase
+
+Um back-end de verdade exige hospedagem com disco persistente; as opções gratuitas apagam os dados quando o servidor dorme ou pedem cartão de crédito. Para a banca, abrir um link e testar sem instalar nada vale mais. A migração está preparada: as regras (data.js) não dependem da tela, já rodam fora do navegador nos testes de unidade e podem rodar num servidor Node com SQLite embutido, sem Postgres nem Supabase.
+
+### ADR 09 · Controle otimista de concorrência
+
+Cada gravação aumenta um número de revisão. Antes de agir, a aba confere se outra gravou depois dela e recarrega; se duas gravam no mesmo instante, a segunda é recusada com aviso em vez de apagar a primeira (last-write-wins silencioso).
