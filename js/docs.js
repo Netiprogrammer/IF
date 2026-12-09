@@ -10,7 +10,7 @@ const DOC = {
   /* Resultado dos testes (README e página inicial). Atualize ao mudar a suíte: npm test · tests/e2e.py · tests/acessibilidade.py */
   qualidade: { unidade: 27, e2e: 281, axe: 0 },
   /* Equipe do Desafio 4 (ordem alfabética) e texto da seção "Sobre o projeto" da página inicial. */
-  equipe: ['Allan Asafe', 'Fernanda Bruce', 'Jairo Lima', 'João Araújo Mendonça Neto', 'Matheus Souza'],
+  equipe: ['Allan Asafe', 'Fernanda Bruce', 'Jairo Lima', 'João Araújo Mendonça Neto', 'João Lucas', 'Matheus Souza'],
   sobre: {
     origem: 'O SolicitaIF nasceu do Desafio 4, Automação do Fluxo de Solicitações Discentes, no IFAM Campus Manaus Zona Leste. O ponto de partida foi o atendimento presencial da secretaria: pedidos em papel, fila no balcão e nenhum prazo que o aluno pudesse acompanhar.',
     missao: 'Fazer cada pedido acadêmico ter um responsável, um prazo e uma resposta, para que o aluno não precise ir ao balcão só para perguntar como está.',

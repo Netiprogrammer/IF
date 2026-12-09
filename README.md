@@ -12,7 +12,7 @@ Portal de autoatendimento para alunos e painel de controle para a Secretaria Aca
 
 ## Equipe
 
-Allan Asafe · Fernanda Bruce · Jairo Lima · João Araújo Mendonça Neto · Matheus Souza
+Allan Asafe · Fernanda Bruce · Jairo Lima · João Araújo Mendonça Neto · João Lucas · Matheus Souza
 
 ## Entregáveis do roadmap (40 h)
 

@@ -54,7 +54,7 @@ async def rodar(b, URL, tag, vw, vh, esquema='light'):
     ok('home: título com menos de 60 caracteres', len(await A.title()) < 60)
     ok('home: descrição para buscadores e dados estruturados válidos', 120 <= len(await A.get_attribute('meta[name="description"]', 'content')) <= 160
        and await A.evaluate("JSON.parse(document.querySelector('script[type=\"application/ld+json\"]').textContent)['@type']") == 'WebApplication')
-    ok('home: seção Sobre com a equipe', await A.locator('#sobre .equipe li').count() == 5 and 'João Araújo Mendonça Neto' in await A.inner_text('#sobre'))
+    ok('home: seção Sobre com a equipe', await A.locator('#sobre .equipe li').count() == 6 and 'João Araújo Mendonça Neto' in await A.inner_text('#sobre'))
 
     # ---------- cadastro de servidor ----------
     await A.goto(URL + '#cadastro-servidor'); await A.wait_for_timeout(400)

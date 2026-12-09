@@ -52,4 +52,5 @@ Um sistema web de autoatendimento em que cada pedido vira um chamado com protoco
 - Fernanda Bruce
 - Jairo Lima
 - João Araújo Mendonça Neto
+- João Lucas
 - Matheus Souza
