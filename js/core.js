@@ -43,7 +43,7 @@ const store = {
 /* ---------- datas ---------- */
 const H = 3600e3;
 const fmtDT = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-const fmtD = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+const fmtD = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });   // 04/12/2026, o mesmo de dt()
 const dt = ts => fmtDT.format(new Date(ts)).replace(',', ' às');
 const dia = ts => fmtD.format(new Date(ts));
 function dur(ms) {

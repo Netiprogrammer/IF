@@ -165,10 +165,10 @@ function refreshDetail() {
   p.innerHTML = `<div class="back-row"><button class="btn ghost sm" type="button" data-act="unsel">${ICON.back}Voltar à fila</button></div>
   <div class="sb"><div class="jc-between row"><span class="g-1 row"><span class="proto">${esc(c.protocolo)}</span>${btnCopiar(c.protocolo)}</span>${slaChip(c)}</div>
     <h2>${esc(c.assunto)}</h2>
-    <div class="g-2 row">${stBadge(c.status)}${prioTxt(c.prioridade)}<span class="tagx">${esc(t.nome)}</span></div></div>
-  <div class="sb"><dl class="facts grid2" style="gap:14px 16px">
+    <div class="g-2 row">${stBadge(c.status)}${prioTxt(c.prioridade)}<span class="mut small">${esc(t.nome)}</span></div></div>
+  <div class="sb"><dl class="facts grid2 g-4">
     <div><dt>Aluno</dt><dd>${esc(a.nome)}<br><span class="small mut">${esc(a.matricula || '—')} · ${esc(a.curso || '—')}</span></dd></div>
-    <div><dt>Contato</dt><dd class="small">${a.email ? esc(a.email) : '<span class="mut">—</span>'}</dd></div>
+    <div><dt>Contato</dt><dd>${a.email ? esc(a.email) : '<span class="mut">—</span>'}</dd></div>
     <div><dt>Aberto em</dt><dd>${dt(c.criadoEm)}</dd></div>
     <div><dt>Prazo (${slaTxt(t.slaH * PFAT[c.prioridade])})</dt><dd>${c.pausaDesde ? 'Pausado desde ' + dt(c.pausaDesde) : dt(prazoEf(c))}</dd></div>
   </dl>
@@ -512,11 +512,11 @@ V.relatorios = () => {
   return appShell('relatorios', `
     ${pageHead('Relatórios', `${adm ? 'Todos os setores' : 'Setor ' + esc(u.setor)}: ${all.length} chamado${all.length === 1 ? '' : 's'} registrado${all.length === 1 ? '' : 's'} neste navegador.`, `<button class="btn sec" type="button" data-act="csv">${ICON.download}Exportar CSV</button>`)}
     <div class="kpis">
-      <div class="kpi info"><span class="k-l"><i></i>Chamados</span><b>${k.total}</b><small>${k.ativos.length} em andamento</small></div>
-      <div class="kpi ok"><span class="k-l"><i></i>Resolvidos no prazo</span><b>${k.pctSla === null ? '—' : k.pctSla + '%'}</b><small>${k.noPrazo} de ${k.resolvidos}</small></div>
-      <div class="kpi"><span class="k-l"><i></i>Tempo médio de resolução</span><b>${k.tempoMedio === null ? '—' : dur(k.tempoMedio)}</b><small>sem contar pausas</small></div>
-      <div class="kpi warn"><span class="k-l"><i></i>Satisfação média</span><b>${k.media === null ? '—' : k.media.toFixed(1).replace('.', ',')}</b><small>${k.nAval} avaliaç${k.nAval === 1 ? 'ão' : 'ões'}</small></div>
-      <div class="kpi bad"><span class="k-l"><i></i>Prazo vencido agora</span><b>${k.vencidos.length}</b><small>${k.risco.length} em risco</small></div>
+      <div class="kpi info"><span class="k-l">Chamados</span><b>${k.total}</b><small>${k.ativos.length} em andamento</small></div>
+      <div class="kpi ok"><span class="k-l">Resolvidos no prazo</span><b>${k.pctSla === null ? '—' : k.pctSla + '%'}</b><small>${k.noPrazo} de ${k.resolvidos}</small></div>
+      <div class="kpi"><span class="k-l">Tempo de resolução</span><b>${k.tempoMedio === null ? '—' : dur(k.tempoMedio)}</b><small>média, sem contar pausas</small></div>
+      <div class="kpi warn"><span class="k-l">Satisfação média</span><b>${k.media === null ? '—' : k.media.toFixed(1).replace('.', ',')}</b><small>${k.nAval} avaliaç${k.nAval === 1 ? 'ão' : 'ões'}</small></div>
+      <div class="kpi bad"><span class="k-l">Prazo vencido agora</span><b>${k.vencidos.length}</b><small>${k.risco.length} em risco</small></div>
     </div>
     <div class="rep">
       <section class="card card-b"><h2>Chamados por status</h2>${all.length ? bars(porSt, Math.max(...porSt.map(r => r[1]))) : sem}</section>

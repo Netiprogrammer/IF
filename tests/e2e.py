@@ -105,6 +105,9 @@ async def rodar(b, URL, tag, vw, vh, esquema='light'):
     ok('fila atualiza sozinha em outra aba', await A.locator('.trow').count() == 1)
     ok('fila com visões e contagens', await A.locator('.visao').count() == 7 and '1' in await A.inner_text('.visao[aria-pressed=true]'))
     await A.locator('.trow').first.click(); await A.wait_for_timeout(250)
+    ok('painel: contato alinhado com o aluno (lado a lado)', await A.evaluate('''(() => { const [x, y] = [...document.querySelectorAll('#dpanel .facts dd')].slice(0, 2).map(d => d.getBoundingClientRect()); return x.left === y.left || Math.abs(x.top - y.top) < 2; })()'''))
+    await A.click('#dpanel .copiar'); await A.wait_for_timeout(150)
+    ok('copiar protocolo confirma no próprio botão', await A.locator('#dpanel .copiar.ok').count() == 1)
     await A.click('#dpanel >> text=Assumir chamado'); await A.wait_for_timeout(200)
     await A.fill('#d-txt', 'Olá, Ana. Envie uma foto do documento com foto, por favor.')
     await A.click('#dpanel >> text=Enviar e aguardar aluno'); await A.wait_for_timeout(250)
@@ -114,6 +117,7 @@ async def rodar(b, URL, tag, vw, vh, esquema='light'):
     # ---------- aluno responde ----------
     await B.bring_to_front(); await B.wait_for_timeout(500)
     ok('aviso ao aluno', await B.locator('.note.warn').count() >= 1)
+    ok('etapas do aluno vão até a borda do quadro', await B.evaluate('''(() => { const t = document.querySelector('.track'); if (!t) return false; const u = t.lastElementChild.getBoundingClientRect().right, b = t.getBoundingClientRect().right; return b - u < 30; })()'''))
     await B.fill('#ra', 'Segue o documento em anexo.')
     await B.set_input_files('form[data-form=resp-aluno] input[type=file]', files=[{'name': 'foto.jpg', 'mimeType': 'image/jpeg', 'buffer': b'\xff\xd8\xff\xe0 jpeg'}])
     ok('seletor de arquivo mostra o nome escolhido', 'foto.jpg' in await B.inner_text('form[data-form=resp-aluno] .arq-nome'))

@@ -140,7 +140,7 @@ function viewChamado(id) {
           <div class="mt-4 row"><button class="btn" type="button" data-act="confirmar" data-id="${c.id}">${ICON.check}Confirmar e encerrar</button><button class="btn sec" type="button" data-act="reabrir" data-id="${c.id}">Reabrir chamado</button></div></div>` : ''}
         <section class="card"><div class="card-h"><h2>Conversa e andamento</h2><span class="small mut">${evs.length} registro${evs.length === 1 ? '' : 's'}</span></div>
           <div class="card-b">
-            <div class="ev" style="padding-left:0;padding-bottom:20px"><div class="h"><b>Seu pedido</b> · ${dt(c.criadoEm)}</div><div class="bubble">${esc(c.descricao)}</div></div>
+            <div class="ev ev-pedido"><div class="h"><span><b>Seu pedido</b></span><time>${dt(c.criadoEm)}</time></div><div class="bubble">${esc(c.descricao)}</div></div>
             <ol class="tl">${evs.map(e => evHtml(e, true)).join('')}</ol>
           </div>
           ${FINAL.has(c.status) ? '' : `<form class="card-b" style="border-top:1px solid var(--line)" data-form="resp-aluno" data-id="${c.id}">
@@ -166,13 +166,13 @@ function evHtml(e, paraAluno = false) {
   const fala = e.k === 'msg' || e.k === 'nota';
   if (paraAluno && e.k === 'status') {                      // "Status alterado de "A" para "B"." → "Status mudou para B"
     const novo = (e.txt.match(/para "([^"]+)"/) || [])[1];
-    if (novo) return `<li class="ev"><span class="dot">${ICON.dot}</span><div class="h">Status mudou para <b>${esc(novo)}</b> <span class="nowrap">· ${dt(e.em)}</span></div></li>`;
+    if (novo) return `<li class="ev"><span class="dot">${ICON.dot}</span><div class="h"><span>Status mudou para <b>${esc(novo)}</b></span><time>${dt(e.em)}</time></div></li>`;
   }
   const cls = e.k === 'msg' ? 'msg from-' + e.papel : e.k === 'nota' ? 'nota' : '';
   const tag = e.papel === 'servidor' ? '<span class="rtag">Secretaria</span>' : e.papel === 'aluno' ? '<span class="rtag">Aluno</span>' : '';
   return `<li class="ev ${cls}"><span class="dot">${e.k === 'nota' ? ICON.note : fala ? ICON.msg : ICON.dot}</span>${fala
-    ? `<div class="h"><b>${esc(e.autor)}</b>${tag}${e.k === 'nota' ? ' · nota interna' : ''} · ${dt(e.em)}</div><div class="bubble">${esc(e.txt)}</div>`
-    : `<div class="h"><b>${esc(e.autor)}</b> — ${esc(e.txt)} <span class="nowrap">· ${dt(e.em)}</span></div>`}</li>`;
+    ? `<div class="h"><span><b>${esc(e.autor)}</b>${tag}${e.k === 'nota' ? '<span class="rtag">Nota interna</span>' : ''}</span><time>${dt(e.em)}</time></div><div class="bubble">${esc(e.txt)}</div>`
+    : `<div class="h"><span><b>${esc(e.autor)}</b> — ${esc(e.txt)}</span><time>${dt(e.em)}</time></div>`}</li>`;
 }
 ACT.nota = b => { nota = +b.dataset.v; render(); };
 ACT.confirmar = b => {

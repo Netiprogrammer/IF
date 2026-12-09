@@ -204,14 +204,10 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;font-size:13
 .kpi{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;box-shadow:var(--sh-sm);text-align:left;color:inherit;display:block;width:100%}
 .kpi .k-l{display:flex;align-items:flex-start;gap:8px;font-size:13px;font-weight:600;color:var(--mut);line-height:1.35}
 .kpis .kpi .k-l{min-height:2.7em}
-.kpi .k-l i{width:8px;height:8px;border-radius:50%;background:var(--line-2);flex:none;margin-top:5px}
 .kpi b{display:block;font-size:30px;font-weight:700;letter-spacing:-.01em;line-height:1.1;margin-top:6px;font-variant-numeric:tabular-nums}
 .kpi small{display:block;font-size:12.5px;color:var(--mut);margin-top:2px}
 @media (max-width:640px){.kpis{gap:8px}.kpi{padding:12px 14px}.kpis .kpi .k-l{min-height:0;font-size:12.5px}.kpi b{font-size:24px;margin-top:4px}.kpi small{font-size:12px}}
-.kpi.bad .k-l i{background:var(--red)}.kpi.bad b{color:var(--red)}
-.kpi.warn .k-l i{background:var(--amber)}
-.kpi.ok .k-l i{background:var(--brand)}
-.kpi.info .k-l i{background:var(--blue)}
+.kpi.bad b{color:var(--red)}
 .kpi[aria-pressed=true]{border-color:var(--brand-600);box-shadow:inset 0 0 0 1px var(--brand-600)}
 .empty{text-align:center;padding:48px 24px;color:var(--mut)}
 .empty .ill{width:48px;height:48px;margin:0 auto 10px;color:var(--mut);display:grid;place-items:center}
@@ -448,7 +444,7 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;font-size:13
 .form-aside{position:sticky;top:24px;display:grid;gap:16px}
 .tipo-card .big{font-size:28px;font-weight:700;letter-spacing:-.01em;color:var(--brand-700);line-height:1.1;margin:4px 0 14px}
 .facts{display:grid;gap:14px;margin:0}
-.facts div{display:grid;gap:3px}
+.facts div{display:grid;gap:3px;align-content:start}
 .facts dt{font-size:12.5px;color:var(--mut);font-weight:600}
 .facts dd{margin:0;font-size:14.5px;overflow-wrap:anywhere}
 .files{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
@@ -464,8 +460,9 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;font-size:13
 .files li span{min-width:0}
 @media (max-width:900px){.form-grid{grid-template-columns:minmax(0,1fr)}.form-aside{position:static}}
 
-.track{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:20px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;box-shadow:var(--sh-sm)}
-.track div{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:8px;font-size:13px;font-weight:600;color:var(--mut)}
+.track{display:flex;margin-bottom:20px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;box-shadow:var(--sh-sm)}
+.track div{position:relative;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px;font-size:13px;font-weight:600;color:var(--mut)}
+.track div:last-child{flex:none}
 .track div::before{content:"";position:absolute;top:11px;left:24px;right:0;height:2px;background:var(--line-2)}
 .track div:last-child::before{display:none}
 .track i{width:24px;height:24px;border-radius:50%;border:2px solid var(--line-2);background:var(--surface);display:grid;place-items:center;position:relative;z-index:1;color:transparent}
@@ -487,11 +484,13 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;font-size:13
 .tl::before{content:"";position:absolute;left:15px;top:6px;bottom:6px;width:2px;background:var(--line)}
 .ev{position:relative;padding:0 0 18px 44px}
 .ev:last-child{padding-bottom:0}
+.ev.ev-pedido{padding:0 0 20px}
 .ev .dot{position:absolute;left:4px;top:0;width:24px;height:24px;border-radius:50%;background:var(--surface);border:2px solid var(--line-2);display:grid;place-items:center;color:var(--mut)}
 .ev .dot svg{width:12px;height:12px}
 .ev.msg .dot{border-color:var(--brand);color:var(--brand-600);background:var(--brand-50)}
 .ev.nota .dot{border-color:var(--amber);color:var(--amber);background:var(--amber-50)}
-.ev .h{font-size:13.5px;color:var(--mut);line-height:1.45}
+.ev .h{font-size:13.5px;color:var(--mut);line-height:1.45;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:12px}
+.ev .h time{margin-left:auto;font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .ev .h b{color:var(--ink);font-weight:600}
 .ev .bubble{margin-top:8px;padding:12px 14px;border-radius:2px var(--r) var(--r) var(--r);background:var(--surface-2);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px}
 .ev.msg.from-servidor .bubble{background:var(--brand-50);border-color:color-mix(in srgb,var(--brand) 20%,transparent)}
@@ -606,7 +605,7 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;font-size:13
 .so-impressao{display:none}
 
 /* ---------- telas de toque: sem "hover grudado" depois do toque ---------- */
-@media (hover:none){.trow:hover{background:none}.trow[aria-current=true]:hover{background:var(--brand-50)}.tcard:hover{border-color:var(--line);box-shadow:var(--sh-sm)}button.kpi:hover{border-color:var(--line);box-shadow:var(--sh-sm)}}
+@media (hover:none){.trow:hover{background:none}.trow[aria-current=true]:hover{background:var(--brand-50)}.tcard:hover{border-color:var(--line);box-shadow:var(--sh-sm)}}
 
 /* ---------- impressão: comprovante limpo do chamado ---------- */
 @media print{
@@ -822,3 +821,19 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;font-size:13
 @media (max-width:560px){.seg{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}.seg button,.seg a{flex:none;padding:8px 10px}.seg button .n{margin-left:4px}}
 /* telas bem estreitas: o botão de filtros fica só com o ícone (o nome está no aria-label) */
 @media (max-width:420px){.f-toggle .f-lbl{display:none}.f-toggle{padding:0 12px}}
+.site-foot .base a{color:#c8e0ce}.site-foot .base a:hover{color:#fff}
+
+/* ---------- micro-interações: a cor acompanha o ponteiro e o clique tem resposta; nada se move ----------
+   Ficam no fim do arquivo para o estado de clique (:active) valer por cima do hover. */
+.btn,.icon-btn,.copiar,.nav-a,.visao,.trow,.tcard,.site-nav button,.recent button,.seg button,.seg a,.files button,.input,.site-foot .link,.site-foot .base a{transition:background-color .12s ease-out,border-color .12s ease-out,color .12s ease-out}
+.btn:active{background:var(--brand-900)}
+.btn.sec:active,.btn.ghost:active,.icon-btn:active,.copiar:active,.nav-a:active,.site-nav button:active,.recent button:active{background:var(--line)}
+.btn.soft:active{background:color-mix(in srgb,var(--brand-100) 70%,var(--brand))}
+.btn.danger:active{background:#8c0f12}
+.btn.danger.sec:active{background:color-mix(in srgb,var(--red-50) 75%,var(--red))}
+.guide .btn:not(.sec):active{background:#dce9df}
+.guide .btn.sec:active{background:rgb(255 255 255 / .16)}
+.trow:active,.tcard:active{background:var(--brand-50)}
+.visao:not([aria-pressed=true]):active{background:var(--surface-2)}
+.copiar.ok{color:var(--brand-600)}
+@media (prefers-reduced-motion:reduce){.btn,.icon-btn,.copiar,.nav-a,.visao,.trow,.tcard,.site-nav button,.recent button,.seg button,.seg a,.files button,.input,.site-foot .link,.site-foot .base a{transition:none}}

@@ -75,7 +75,12 @@ volta de campo com foco; vidro fosco (`backdrop-filter`).
 - **Listas de seleção** (`select.input`): no Chrome e no Edge a lista aberta é desenhada pelo site
   (`appearance: base-select`), com as cores do tema. Os outros navegadores usam a lista nativa.
 - **Metadados:** separe itens com espaço ou vírgula. O "·" só entre dados curtos de uma linha
-  (aluno · tipo · responsável), nunca começando linha.
+  (aluno · tipo · responsável), nunca começando nem terminando linha. No histórico do chamado, a
+  data e hora ficam à direita (`<time>`), não emendadas no texto.
+- **Datas:** um formato só nas telas de trabalho, `04/12/2026` e `04/12/2026 às 08:20`. A data por
+  extenso ("segunda-feira, 14 de dezembro") só no comprovante da página inicial.
+- **Indicadores:** rótulo, número e uma linha de apoio. Sem bolinha colorida no rótulo; a cor só
+  aparece no número quando ele é um alerta (vencidos).
 
 ## 5. Layout
 
@@ -100,7 +105,9 @@ Sistema de trabalho responde na hora. Só se move o que mostra para onde algo fo
 - Painel do chamado deslizando no celular, menu inferior subindo, pergunta frequente abrindo
   (`--t` 220 ms, `--ease-out`).
 - Janela e aviso aparecem e somem só com opacidade (120 ms / 100 ms), sem escala nem salto.
-- Hover troca cor na hora, sem transição. Botão não encolhe ao clicar.
+- Micro-interações só de cor: hover e clique trocam fundo, borda ou texto em 120 ms; o clique
+  escurece o botão (`:active`). Nada encolhe, sobe ou pula. Copiar o protocolo troca o ícone
+  por um visto por 1,5 s.
 - Nenhuma animação automática ao carregar a página.
 - **Nunca:** fade-in ao rolar a página, loops decorativos, parallax, inclinação (tilt).
 - Tudo para com `prefers-reduced-motion: reduce`.

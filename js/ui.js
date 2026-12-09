@@ -55,6 +55,9 @@ ACT.copiar = async b => {
     t.remove();
   }
   toast(`Copiado: ${v}`);
+  // o próprio botão confirma: o ícone vira um visto por 1,5 s e volta
+  b.classList.add('ok'); b.innerHTML = ICON.check;
+  clearTimeout(b._volta); b._volta = setTimeout(() => { b.classList.remove('ok'); b.innerHTML = ICON.copy; }, 1500);
 };
 ACT.imprimir = () => { try { window.print(); } catch { toast('A impressão está bloqueada aqui. Abra o site em uma aba do navegador.', true); } };
 const emptyBox = (icon, titulo, texto, cta = '') => `<div class="empty"><div class="ill">${icon}</div><h2>${titulo}</h2><p>${texto}</p>${cta}</div>`;
@@ -157,7 +160,7 @@ function publicShell(content) {
       <p style="margin:0;max-width:44ch">Protótipo acadêmico do Desafio 4 — Automação do Fluxo de Solicitações Discentes. IFAM, Campus Manaus Zona Leste.</p></div>
     <div><h2 class="fh">Sistema</h2><button class="link" type="button" data-go="entrar">Entrar</button><button class="link" type="button" data-go="cadastro">Criar conta de aluno</button><button class="link" type="button" data-go="cadastro-servidor">Criar conta de servidor</button></div>
     <div><h2 class="fh">Projeto</h2><button class="link" type="button" data-act="scroll" data-to="sobre">Sobre e equipe</button><button class="link" type="button" data-act="ir-doc" data-v="visao">Visão e personas</button><button class="link" type="button" data-act="ir-doc" data-v="requisitos">Requisitos</button><button class="link" type="button" data-act="ir-doc" data-v="uml">Diagramas UML</button><button class="link" type="button" data-act="ir-doc" data-v="pitch">Roteiro do pitch</button><a class="link" href="https://github.com/Netiprogrammer/IF">Código no GitHub</a></div>
-  </div><div class="base"><span>Os dados ficam salvos somente neste navegador. Não é um sistema oficial da instituição.</span><span>Feito com HTML, CSS e JavaScript puro.</span></div></footer>`;
+  </div><div class="base"><span>Os dados ficam salvos somente neste navegador. Não é um sistema oficial da instituição.</span><a href="https://github.com/Netiprogrammer/IF" target="_blank" rel="noopener">Código aberto no GitHub</a></div></footer>`;
 }
 
 /* ---------- layout da área logada ---------- */
@@ -184,7 +187,7 @@ function appShell(route, content) {
       <nav aria-label="${u.papel === 'aluno' ? 'Portal do aluno' : 'Secretaria'}">${items.slice(0, corte).map(link).join('')}</nav>
       <div class="grp">Conta</div>
       <nav aria-label="Conta">${items.slice(corte).map(link).join('')}<a class="nav-a" href="#inicio">${ICON.home}<span>Página inicial</span></a></nav>
-      <div class="me">${avatar(u)}<span><b title="${esc(u.nome)}">${esc(u.nome)}</b><small>${esc(papelTxt(u))}</small></span><button class="icon-btn" type="button" data-act="sair" aria-label="Sair" title="Sair">${ICON.logout}</button></div>
+      <div class="me">${avatar(u)}<span><b title="${esc(u.nome)}">${esc(u.nome)}</b>${papelTxt(u).split(' · ').map(x => `<small>${esc(x)}</small>`).join('')}</span><button class="icon-btn" type="button" data-act="sair" aria-label="Sair" title="Sair">${ICON.logout}</button></div>
     </aside>
     <div>
       <header class="mtop">${brand('#' + casa(u))}<button class="avatar ${u.papel}" type="button" data-act="me-menu" aria-label="Menu da conta">${esc(initials(u.nome))}</button></header>

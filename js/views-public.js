@@ -119,7 +119,7 @@ V.inicio = () => {
         <p>Nada vem preenchido: você faz o papel da secretaria e o do aluno, em duas abas do navegador. Os dados ficam só neste navegador.</p>
         <div class="mt-5 row">${u ? irPara.replace(' lg', '') : `<a class="btn" href="#cadastro-servidor">Criar conta de servidor</a><a class="btn sec" href="#cadastro">Criar conta de aluno</a>`}</div></div>
       <ol>
-        <li><span>Crie uma <b>conta de servidor</b> com o código <code>${CODIGO_SERVIDOR}</code>. A primeira é a do <b>administrador</b>.</span></li>
+        <li><span>Crie uma <b>conta de servidor</b> com o código de demonstração <code>${CODIGO_SERVIDOR}</code>. A primeira é a do <b>administrador</b>.</span></li>
         <li><span>Abra <b>outra aba</b> do site e crie uma <b>conta de aluno</b>. Cada aba guarda o seu próprio login.</span></li>
         <li><span>Como aluno, <b>abra uma solicitação</b> e anexe um PDF ou uma foto.</span></li>
         <li><span>Na aba do administrador, <b>assuma o chamado</b> e peça um documento: o prazo fica pausado.</span></li>
@@ -166,7 +166,7 @@ function authShell(content) {
       ${brand()}
       <div class="q"><h2>Seu pedido, do protocolo à resposta, em um só lugar.</h2>
         <p>Acompanhe prazos, converse com a secretaria e receba seus documentos sem enfrentar fila.</p>
-        <ul><li>${ICON.check}Protocolo e prazo na hora do envio</li><li>${ICON.check}Aviso quando a secretaria precisar de você</li><li>${ICON.check}Histórico completo de cada atendimento</li></ul></div>
+        </div>
     </aside>
     <main class="auth-main" id="conteudo" tabindex="-1">
       <div class="auth-top">${brand()}<a class="btn ghost sm" href="#inicio">${ICON.back}Voltar ao site</a></div>
