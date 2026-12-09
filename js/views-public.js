@@ -27,76 +27,96 @@ function bilheteHtml() {
     <ol class="b-etapas" aria-label="Etapas"><li class="on" aria-current="step">Aberto</li><li>Em análise</li><li>Resolvido</li></ol>
   </aside>`;
 }
+/* Público: direção, registro acadêmico, coordenações e TI do campus. Objetivo: levar a um piloto.
+   Ordem do argumento: o que muda no atendimento → o que já vem pronto → como funciona → o que a gestão
+   passa a ver → como adotar (e o que ainda falta, dito com clareza) → demonstração → quem propõe → dúvidas. */
 V.inicio = () => {
   const u = eu();
   const irPara = u ? `<a class="btn lg" href="#${casa(u)}">Ir para o ${u.papel === 'aluno' ? 'portal do aluno' : 'painel da secretaria'}</a>` : '';
-  const ctas = u ? irPara : `<button class="btn lg" type="button" data-act="scroll" data-to="professor">Testar em 5 minutos</button><a class="btn sec lg" href="#entrar">Entrar</a>`;
+  const ctas = u ? irPara : `<button class="btn lg" type="button" data-act="scroll" data-to="demonstracao">Ver funcionando em 5 minutos</button><button class="btn sec lg" type="button" data-go="projeto">Ler a documentação técnica</button>`;
   const tipos = DB.tipos.filter(t => t.ativo);
-  const ctaPedido = !u ? `<a class="btn" href="#cadastro">Criar conta de aluno</a><span class="mut small">Leva 1 minuto. Depois é só escolher o tipo e enviar.</span>`
-    : u.papel === 'aluno' ? `<a class="btn" href="#aluno-nova">${ICON.plus}Abrir solicitação</a>` : `<a class="btn sec" href="#tipos">Ver prazos e setores no painel</a>`;
+  const setores = new Set(tipos.map(t => t.depto)).size;
   const Q = DOC.qualidade;
-  const lista = l => `<ul>${l.map(x => `<li>${x}</li>`).join('')}</ul>`;
   return publicShell(`
   <section class="hero"><div class="in">
     <div>
-      <p class="kicker">Desafio 4 do IFAM Campus Manaus Zona Leste</p>
-      <h1>Solicitações acadêmicas com protocolo, prazo e zero fila.</h1>
-      <p class="lead">Peça declarações e documentos pelo celular, receba um protocolo na hora e saiba até quando será respondido, em dias úteis. A secretaria atende tudo em um só painel.</p>
+      <h1>Cada pedido de aluno com protocolo, setor responsável e prazo.</h1>
+      <p class="lead">O SolicitaIF organiza as solicitações discentes do campus: o aluno pede pelo celular, cada setor atende na própria fila e a gestão vê quais prazos foram cumpridos. O balcão continua aberto, só que nenhum pedido se perde.</p>
       <div class="ctas">${ctas}</div>
+      <p class="mt-5 mut small">Proposta do Desafio 4, feita por alunos do Campus Manaus Zona Leste.</p>
     </div>
     ${bilheteHtml()}
   </div></section>
 
-  <section class="band" id="problema"><div class="wrap">
-    <div class="sec-head"><h2>O balcão não dá conta de tantos pedidos</h2>
-      <p>Hoje cada pedido depende de fila, papel e da memória de quem atende.</p></div>
+  <section class="band" id="muda"><div class="wrap">
+    <div class="sec-head"><h2>O que muda para quem atende</h2>
+      <p>Hoje o pedido depende de fila, papel e da memória de quem está no balcão. Com o SolicitaIF, cada um vira um registro com dono e data.</p></div>
     <table class="antes"><caption class="sr">Como é hoje e como fica com o SolicitaIF</caption>
-      <thead><tr><th scope="col"><span class="sr">Problema</span></th><th scope="col">No balcão, hoje</th><th scope="col">Com o SolicitaIF</th></tr></thead>
-      <tbody>${[['Burocracia', 'Cada setor tem um formulário, e ninguém sabe as regras de cor.', 'Cada tipo de pedido já diz o setor, o que anexar e o prazo.'],
-         ['Fila', 'O aluno perde aula no balcão, às vezes só para perguntar o andamento.', 'Pedido e acompanhamento pelo celular, a qualquer hora.'],
-         ['Documentos', 'Papéis passam de mão em mão entre setores e somem no caminho.', 'Anexos e conversa ficam presos ao número de protocolo.'],
-         ['Retorno', 'Sem prazo nem resposta, o aluno não sabe se o pedido foi visto.', 'O aluno vê a etapa, o prazo e cada novidade, e avalia o atendimento.']]
+      <thead><tr><th scope="col"><span class="sr">Etapa</span></th><th scope="col">No balcão, hoje</th><th scope="col">Com o SolicitaIF</th></tr></thead>
+      <tbody>${[['Entrada', 'Pedidos chegam pelo balcão, por e-mail e por recado, e cada setor tem um formulário.', 'Um canal só. O aluno escolhe o tipo, e o pedido cai no setor certo com os anexos exigidos.'],
+         ['Fila', 'Ninguém sabe ao certo o que está parado, nem há quanto tempo.', 'Cada setor tem a sua fila, com os vencidos e os que estão perto de vencer no topo.'],
+         ['Documentos', 'Papéis passam de mão em mão entre setores e se perdem no caminho.', 'Anexos e conversa ficam presos ao número de protocolo, com o histórico de quem fez o quê.'],
+         ['Retorno', 'O aluno volta ao balcão só para perguntar o andamento.', 'O aluno vê a etapa e o prazo pelo celular e é avisado quando o setor precisa de algo.'],
+         ['Gestão', 'Não há como saber quantos pedidos chegam nem se os prazos são cumpridos.', 'Relatórios por setor com prazo cumprido, tempo médio e satisfação, exportáveis em CSV.']]
         .map(([t, a, b]) => `<tr><th scope="row">${t}</th><td data-l="No balcão, hoje">${a}</td><td data-l="Com o SolicitaIF">${b}</td></tr>`).join('')}</tbody>
     </table>
   </div></section>
 
   <section class="band alt" id="pedidos"><div class="wrap">
-    <div class="sec-head"><h2>${tipos.length} tipos de solicitação, cada um com setor e prazo</h2>
-      <p>Antes de enviar, você já sabe para onde o pedido vai, o que anexar e em quantos dias úteis terá resposta. Fins de semana e feriados de Manaus não contam.</p></div>
+    <div class="sec-head"><h2>${tipos.length} tipos de pedido prontos para usar, em ${setores} setores</h2>
+      <p>Cada tipo já diz o setor, o prazo e o que o aluno precisa anexar. O administrador muda qualquer um deles na tela Tipos e prazos, sem programar.</p></div>
     <table class="tbl-cat"><caption class="sr">Tipos de solicitação</caption>
       <thead><tr><th scope="col">Pedido</th><th scope="col">Setor</th><th scope="col">Resposta em até</th><th scope="col">O que anexar</th></tr></thead>
       <tbody>${tipos.map(t => `<tr><th scope="row">${esc(t.nome)}</th><td data-l="Setor">${esc(t.depto)}</td><td data-l="Resposta em até" class="c-prazo">${slaTxt(t.slaH)}</td><td data-l="O que anexar">${esc(t.docs)}</td></tr>`).join('')}</tbody>
     </table>
-    <div class="cat-foot">${ctaPedido}</div>
+    <p class="cat-foot mut">Fins de semana e feriados nacionais, do Amazonas e de Manaus não contam no prazo. Recessos do campus são cadastrados pelo administrador.</p>
   </div></section>
 
   <section class="band" id="como"><div class="wrap">
     <div class="sec-head"><h2>Do pedido à resposta em quatro etapas</h2>
-      <p>Cada solicitação vira um chamado com protocolo, responsável e prazo calculado sozinho.</p></div>
+      <p>O fluxo é o mesmo em todos os setores.</p></div>
     <div class="steps">
-      ${[['O aluno abre o pedido', 'Escolhe o tipo, descreve e anexa PDF ou foto. Recebe protocolo e prazo na hora.'],
-         ['A secretaria faz a triagem', 'Define a prioridade e o responsável. O prazo se ajusta à prioridade.'],
-         ['Conversa no chamado', 'Respostas, pedidos de documento e notas internas. Enquanto espera o aluno, o prazo fica pausado.'],
-         ['Resolução e avaliação', 'A secretaria anexa o documento pronto, o aluno confirma e avalia de 1 a 5.']]
+      ${[['O aluno abre o pedido', 'Escolhe o tipo, descreve e anexa PDF ou foto. Recebe o protocolo e a data de resposta na hora.'],
+         ['O setor faz a triagem', 'Define a prioridade e quem vai atender. Pedido urgente tem metade do prazo.'],
+         ['Conversa no chamado', 'Respostas, pedidos de documento e notas internas ficam no mesmo lugar. Enquanto o setor espera o aluno, o prazo fica pausado.'],
+         ['Resolução e avaliação', 'O setor anexa o documento pronto, e o aluno confirma e avalia de 1 a 5. Sem confirmação, o pedido fecha sozinho em 7 dias.']]
         .map(([t, p], i) => `<div class="step"><div class="n">${i + 1}</div><h3>${t}</h3><p>${p}</p></div>`).join('')}
     </div>
-    <div class="flow"><span class="lbl">Ciclo de vida:</span>${['Aberto', 'Em análise', 'Aguardando aluno', 'Resolvido', 'Fechado'].map(stBadge).join(`<span class="arr">${ICON.arrow}</span>`)}<span class="mut small" style="margin-left:6px">ou ${stBadge('Cancelado')} antes da resolução</span></div>
+    <div class="flow"><span class="lbl">Ciclo de vida:</span>${['Aberto', 'Em análise', 'Aguardando aluno', 'Resolvido', 'Fechado'].map(stBadge).join(`<span class="arr">${ICON.arrow}</span>`)}<span class="mut small">ou ${stBadge('Cancelado')} antes da resolução</span></div>
   </div></section>
 
-  <section class="band alt" id="requisitos"><div class="wrap">
-    <div class="sec-head"><h2>Tudo o que o desafio pede, funcionando e testado</h2></div>
-    <div class="req">
-      <div><h3>Portal de autoatendimento</h3>${lista(['O aluno sabe o prazo e os documentos antes de enviar', 'Anexos de verdade: a secretaria abre o PDF ou a foto', 'O rascunho não se perde se a aba fechar', 'Pensado primeiro para o celular'])}</div>
-      <div><h3>CRUD completo e seguro</h3>${lista(['Chamados, tipos de solicitação e usuários', 'Senhas com hash e sal, nunca em texto', 'Cada setor só vê os próprios chamados', 'Cada ação fica registrada na auditoria'])}</div>
-      <div><h3>Painel institucional</h3>${lista(['Prazos vencidos e em risco aparecem primeiro', 'Prazo em dias úteis, com feriados de Manaus', 'Relatórios de prazo e satisfação, com CSV', 'Backup completo para levar a outro computador'])}</div>
+  <section class="band alt" id="gestao"><div class="wrap">
+    <div class="sec-head"><h2>O que a direção passa a enxergar</h2>
+      <p>Tudo sai dos próprios pedidos, sem planilha à parte.</p></div>
+    <div class="pontos">
+      ${[['Prazo cumprido por setor', 'Quantos pedidos cada setor resolveu dentro do prazo, e o tempo médio de resposta.'],
+         ['O que está vencendo', 'Pedidos vencidos e em risco aparecem no topo da fila de cada setor.'],
+         ['Satisfação dos alunos', 'A nota de 1 a 5 que o aluno dá ao confirmar cada atendimento.'],
+         ['Trilha de auditoria', 'Cada mudança de status, responsável, prioridade ou prazo fica registrada com autor e horário.'],
+         ['Acesso por setor', 'Cada servidor vê só os pedidos do próprio setor. Conta nova de servidor só entra depois de aprovada por um administrador.'],
+         ['Dados em planilha', 'A fila e os relatórios saem em CSV, e o aluno baixa uma cópia dos próprios dados (LGPD).']]
+        .map(([t, p]) => `<div><h3>${t}</h3><p>${p}</p></div>`).join('')}
     </div>
+  </div></section>
+
+  <section class="band" id="adocao"><div class="wrap">
+    <div class="sec-head"><h2>Como adotar sem parar o atendimento</h2>
+      <p>A proposta é começar pequeno, medir e só então ampliar.</p></div>
+    <ol class="road">
+      ${[['Piloto no Registro Acadêmico', 'Começar com declaração de matrícula e histórico escolar, pedidos simples e de baixo risco.'],
+         ['Balcão registrado', 'Quem prefere ir ao balcão continua sendo atendido. O servidor abre um chamado de balcão, e o pedido entra na mesma fila, com o mesmo prazo.'],
+         ['Medir e ampliar', 'Com os relatórios do piloto em mãos, incluir as coordenações de curso e de estágio, a assistência estudantil e a TI.'],
+         ['Virar serviço do campus', 'Servidor com banco de dados, login institucional, avisos por e-mail e integração com o sistema acadêmico.']]
+        .map(([t, p], i) => `<li class="phase"><span class="ph-t">Etapa ${i + 1}</span><h3>${t}</h3><p>${p}</p></li>`).join('')}
+    </ol>
+    <div class="mt-5 note info">${ICON.info}<div><b>O que o protótipo ainda não faz.</b> Hoje os dados ficam guardados no navegador de quem usa, sem servidor. Isso basta para demonstrar e testar o fluxo completo, mas não para o campus inteiro: para isso existe a etapa 4. As regras de negócio já estão separadas da interface, prontas para essa migração.</div></div>
     <p class="prova">Verificado por ${Q.unidade} testes das regras de negócio, ${Q.e2e} verificações de ponta a ponta (computador, celular e modo escuro) e ${Q.axe ? Q.axe + ' violações' : 'nenhuma violação'} de acessibilidade WCAG 2.1 AA. <a href="https://github.com/Netiprogrammer/IF" target="_blank" rel="noopener">Ver o código e os testes no GitHub</a></p>
   </div></section>
 
-  <section class="band" id="professor"><div class="wrap">
+  <section class="band alt" id="demonstracao"><div class="wrap">
     <div class="guide">
-      <div class="gl"><h2>Teste o sistema do zero em 5 minutos</h2>
-        <p>Nada vem preenchido: você cria as contas e os pedidos. Tudo fica salvo neste navegador, mesmo se fechar e abrir de novo.</p>
+      <div class="gl"><h2>Veja o fluxo completo em 5 minutos</h2>
+        <p>Nada vem preenchido: você faz o papel da secretaria e o do aluno, em duas abas do navegador. Os dados ficam só neste navegador.</p>
         <div class="mt-5 row">${u ? irPara.replace(' lg', '') : `<a class="btn" href="#cadastro-servidor">Criar conta de servidor</a><a class="btn sec" href="#cadastro">Criar conta de aluno</a>`}</div></div>
       <ol>
         <li><span>Crie uma <b>conta de servidor</b> com o código <code>${CODIGO_SERVIDOR}</code>. A primeira é a do <b>administrador</b>.</span></li>
@@ -109,54 +129,34 @@ V.inicio = () => {
     </div>
   </div></section>
 
-  <section class="band alt" id="roadmap"><div class="wrap">
-    <div class="sec-head"><h2>Roadmap de 40 horas, em quatro fases</h2><p>Cada fase tem uma entrega obrigatória, e todas estão na documentação do projeto.</p></div>
-    <ol class="road">
-      ${[['Fase 1', 'Ideação e validação', ['Problema e proposta de valor', 'Stakeholders e personas', 'Hipóteses e roteiro de entrevista'], 'visao', 'Ver visão do produto'],
-         ['Fase 2', 'Arquitetura e requisitos', [`${DOC.rf.length} requisitos funcionais rastreados`, 'Regras de negócio e não funcionais', 'Casos de uso, classes, estados e sequência'], 'requisitos', 'Ver requisitos e UML'],
-         ['Fase 3', 'Construção do MVP', ['Portal do aluno e painel da secretaria', 'CRUD, prazos em dias úteis e auditoria', 'Testes automatizados'], '', ''],
-         ['Fase 4', 'Pitch', ['Roteiro de 5 minutos', 'Demonstração em duas abas', 'Perguntas prováveis da banca'], 'pitch', 'Ver roteiro do pitch']]
-        .map(([f, t, l, aba, cta], i) => `<li class="phase${i === 2 ? ' now' : ''}"><span class="ph-t">${f}${i === 2 ? '<span class="aqui">este site</span>' : ''}</span><h3>${t}</h3>${lista(l)}${aba ? `<button class="link" type="button" data-act="ir-doc" data-v="${aba}">${cta}</button>` : ''}</li>`).join('')}
-    </ol>
-  </div></section>
-
   <section class="band" id="sobre"><div class="wrap">
     <div class="sobre">
       <div>
-        <div class="mb-5 sec-head"><h2>Um projeto de alunos do IFAM para o IFAM</h2></div>
+        <div class="mb-5 sec-head"><h2>Quem está propondo</h2></div>
         <p class="sobre-txt">${esc(DOC.sobre.origem)}</p>
         <p class="sobre-missao"><b>Nossa missão:</b> ${esc(DOC.sobre.missao)}</p>
-        <p class="sobre-txt">${esc(DOC.sobre.diferencial)}</p>
       </div>
-      <dl class="valores">${DOC.sobre.valores.map(([t, p]) => `<div><dt>${esc(t)}</dt><dd>${esc(p)}</dd></div>`).join('')}</dl>
+      <div class="equipe-box"><h3>Equipe</h3><ul class="equipe">${DOC.equipe.map(n => `<li>${avatar({ nome: n }, 44)}<span>${esc(n)}</span></li>`).join('')}</ul></div>
     </div>
-    <div class="equipe-box"><h3>Equipe</h3><ul class="equipe">${DOC.equipe.map(n => `<li>${avatar({ nome: n }, 44)}<span>${esc(n)}</span></li>`).join('')}</ul></div>
   </div></section>
 
   <section class="band alt" id="duvidas"><div class="wrap faq-wrap">
-    <div class="sec-head"><h2>Perguntas frequentes</h2><p>O que costumam perguntar antes de testar.</p></div>
+    <div class="sec-head"><h2>Perguntas frequentes</h2><p>Custo, implantação e segurança.</p></div>
     <div class="faq">
       ${FAQ.map(([q, r]) => `<details><summary>${q}</summary><p>${r}</p></details>`).join('')}
     </div>
-  </div></section>
-
-  <section class="pt-0 band alt" id="comecar"><div class="wrap">
-    <div class="fim">
-      <h2>Pronto para ver funcionando?</h2>
-      <p>Crie a conta de servidor, abra outra aba como aluno e siga o roteiro. Leva 5 minutos, e nada vem preenchido.</p>
-      <div class="row">${u ? irPara : `<a class="btn lg" href="#cadastro-servidor">Começar pela secretaria</a><a class="btn sec lg" href="#cadastro">Criar conta de aluno</a>`}</div>
-    </div>
   </div></section>`);
 };
-/** Dúvidas frequentes: respostas curtas e honestas, inclusive sobre os limites do protótipo. */
+/** Dúvidas de quem decide a adoção: respostas curtas e honestas, inclusive sobre os limites do protótipo. */
 const FAQ = [
-  ['Preciso instalar alguma coisa?', 'Não. Abre em qualquer navegador atual, no computador ou no celular. Se quiser, dá para instalar como aplicativo pelo menu do navegador, e ele funciona até sem internet.'],
-  ['Onde ficam os dados?', 'No seu próprio navegador: os dados no armazenamento local e os anexos no IndexedDB. Nada é enviado para um servidor. Para levar tudo a outro computador, o administrador exporta um backup em Minha conta e restaura no outro navegador.'],
-  ['Como testo aluno e secretaria ao mesmo tempo?', 'Use duas abas. Cada aba guarda o próprio login, e o que você faz em uma aparece sozinho na outra, sem recarregar.'],
-  ['O prazo conta fim de semana e feriado?', 'Não. O prazo só corre em dias úteis: sábados, domingos e feriados nacionais, do Amazonas e de Manaus ficam de fora. O administrador ainda pode cadastrar recessos.'],
+  ['Quanto custa?', 'Para testar, nada: o protótipo é um site publicado no GitHub Pages, sem licença nem instalação, e abre em qualquer navegador atual, no computador ou no celular. Para uso oficial, o campus precisaria hospedar o sistema com um banco de dados, por exemplo num servidor da própria TI.'],
+  ['Isso substitui o sistema acadêmico?', 'Não. O SolicitaIF cuida do pedido: quem pediu, quem atende, o prazo e a resposta. Matrícula, notas e diários continuam no sistema acadêmico do instituto. A integração entre os dois está prevista na etapa 4 da adoção.'],
+  ['E o aluno sem celular, ou que prefere o balcão?', 'Continua sendo atendido. O servidor registra o pedido como chamado de balcão, que ganha protocolo e segue a mesma fila e o mesmo prazo.'],
+  ['Os prazos podem ser mudados?', 'Sim. O administrador define o prazo de cada tipo de pedido e cadastra recessos e dias sem expediente. Fins de semana e feriados nacionais, do Amazonas e de Manaus já são descontados, e pedidos urgentes têm metade do prazo.'],
   ['Os dados estão seguros?', 'As senhas são guardadas com hash e sal, nunca em texto. Tudo o que é digitado é tratado contra injeção de código, e o conteúdo dos anexos é conferido. Por ser um protótipo sem servidor, quem tem acesso ao computador consegue alterar os dados pelo console do navegador; em produção, as mesmas regras rodariam num servidor.'],
-  ['Esqueci a senha. E agora?', 'O Registro Acadêmico (para alunos) ou um administrador (para servidores) gera uma senha temporária, que você troca no primeiro acesso.'],
-  ['É o sistema oficial do IFAM?', 'Não. É um protótipo acadêmico do Desafio 4, feito por alunos do Campus Manaus Zona Leste.']
+  ['E se o aluno não responder?', 'Enquanto o setor espera o aluno, o prazo do setor fica pausado. Se o pedido já foi resolvido e o aluno não confirma, ele fecha sozinho em 7 dias.'],
+  ['Como testo aluno e secretaria ao mesmo tempo?', 'Use duas abas. Cada aba guarda o próprio login, e o que você faz em uma aparece sozinho na outra, sem recarregar.'],
+  ['É o sistema oficial do IFAM?', 'Não. É um protótipo acadêmico do Desafio 4, feito por alunos do Campus Manaus Zona Leste para o campus avaliar.']
 ];
 
 /* ---------------- layout das telas de acesso ---------------- */

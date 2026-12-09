@@ -43,13 +43,17 @@ async def rodar(b, URL, tag, vw, vh, esquema='light'):
     # ---------- página inicial ----------
     await A.goto(URL + '#inicio'); await A.wait_for_timeout(400)
     ok('home: catálogo mostra todos os tipos ativos', await A.locator('.tbl-cat tbody tr').count() == await A.evaluate('DB.tipos.filter(t => t.ativo).length'))
-    await A.click('.hero >> text=Testar em 5 minutos'); await A.wait_for_timeout(900)
-    ok('home: botão principal leva ao roteiro de teste', await A.evaluate("(() => { const r = document.getElementById('professor').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; })()"))
+    ok('home: título fala com quem decide a adoção', 'protocolo, setor responsável e prazo' in await A.inner_text('.hero h1'))
+    ok('home: adoção diz o que o protótipo ainda não faz', await A.locator('#adocao .road li').count() == 4 and 'ainda não faz' in await A.inner_text('#adocao .note'))
+    await A.click('.hero >> text=Ver funcionando em 5 minutos'); await A.wait_for_timeout(900)
+    ok('home: botão principal leva à demonstração', await A.evaluate("(() => { const r = document.getElementById('demonstracao').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; })()"))
     await A.locator('#duvidas summary').first.click(); await A.wait_for_timeout(100)
     ok('home: dúvidas abrem e fecham', await A.locator('#duvidas details[open]').count() == 1)
     og = await A.get_attribute('meta[property="og:image"]', 'content')
     ok('home: prévia de link com imagem 1200×630', og.endswith('/assets/og.jpg') and os.path.exists(os.path.join(RAIZ, 'assets', 'og.jpg')))
     ok('home: título com menos de 60 caracteres', len(await A.title()) < 60)
+    ok('home: descrição para buscadores e dados estruturados válidos', 120 <= len(await A.get_attribute('meta[name="description"]', 'content')) <= 160
+       and await A.evaluate("JSON.parse(document.querySelector('script[type=\"application/ld+json\"]').textContent)['@type']") == 'WebApplication')
     ok('home: seção Sobre com a equipe', await A.locator('#sobre .equipe li').count() == 5 and 'João Araújo Mendonça Neto' in await A.inner_text('#sobre'))
 
     # ---------- cadastro de servidor ----------

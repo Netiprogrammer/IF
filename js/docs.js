@@ -8,7 +8,7 @@
 
 const DOC = {
   /* Resultado dos testes (README e página inicial). Atualize ao mudar a suíte: npm test · tests/e2e.py · tests/acessibilidade.py */
-  qualidade: { unidade: 27, e2e: 263, axe: 0 },
+  qualidade: { unidade: 27, e2e: 272, axe: 0 },
   /* Equipe do Desafio 4 (ordem alfabética) e texto da seção "Sobre o projeto" da página inicial. */
   equipe: ['Allan Asafe', 'Fernanda Bruce', 'Jairo Lima', 'João Araújo Mendonça Neto', 'Matheus Souza'],
   sobre: {
